@@ -723,6 +723,8 @@ const VOUCHER_SYNC_REAL_WIDTH = {
   locationsGroup: 50, // Locations_Group nvarchar(50) - app tung khai bao NVarChar(100)
   locationsDetail: 50, // Locations_Detail nvarchar(50) - app tung khai bao NVarChar(100)
   locationDetailName: 100, // Location_DetailName nvarchar(100) - app tung khai bao NVarChar(200)
+  locationGroupName: 50, // Location_GroupName - chua xac dinh ro do rong that, dung tam bang
+  // voi locationsGroup (cung la 1 cot "nhom" kieu cu, kha nang cao cung quy uoc kich thuoc).
 };
 
 /** Cat gia tri ve DUNG do rong cot that truoc khi ghi VOUCHER_SYNC, canh bao ro trong log neu
@@ -760,11 +762,13 @@ function truncateForSync(value, fieldKey, { voucherCode, transNum, allowNull = f
  */
 async function redeemAndInsertGuarded({ user, transNum, voucherCode, precheck, connectionId, invoiceNumber }) {
   const pool = await getPool();
-  // Location_DetailName: tra ten theo LocationCode (Locations_Detail co cot ma ro rang de
-  // doi chieu). Location_GroupName KHONG dien duoc tuong tu vi Locations_Group khong co cot
-  // ma - de NULL, bao cao/giao dien da co san phuong an du phong hien ma thay ten (xem
-  // locationService.js).
+  // Location_DetailName: tra ten theo LocationCode (Locations_Detail co cot ma ro rang de doi chieu).
   const locationDetailName = await locationService.getDetailNameByCode(user.locationsDetail);
+  // sql/054 (theo yeu cau nguoi dung): Locations_Group/Location_GroupName - TRUOC DAY lay tu
+  // Users.Locations_Group (luon rong, khong co o nhap o man "Tai khoan") va KHONG BAO GIO dien
+  // duoc Location_GroupName. Gio tra theo CONG TY cua diem tieu dang quet (qua LocationsGroupId
+  // admin tu gan o man "Don vi thu hoi") - null neu Cong ty chua duoc gan, giu nguyen hanh vi cu.
+  const groupInfo = await locationService.getGroupInfoByLocationCode(user.locationsDetail);
 
   const transaction = new sql.Transaction(pool);
   await transaction.begin();
@@ -845,7 +849,8 @@ async function redeemAndInsertGuarded({ user, transNum, voucherCode, precheck, c
         .input('voucherCode', sql.NVarChar(VOUCHER_SYNC_REAL_WIDTH.voucherCode), syncVoucherCode)
         .input('status', sql.NVarChar(240), 'REDEEMED')
         .input('computerName', sql.NVarChar(100), 'PARTNER_REDEMPTION_APP')
-        .input('locationsGroup', sql.NVarChar(VOUCHER_SYNC_REAL_WIDTH.locationsGroup), truncateForSync(user.locationsGroup, 'locationsGroup', { voucherCode, transNum }))
+        .input('locationsGroup', sql.NVarChar(VOUCHER_SYNC_REAL_WIDTH.locationsGroup), groupInfo ? String(groupInfo.groupId) : null)
+        .input('locationGroupName', sql.NVarChar(VOUCHER_SYNC_REAL_WIDTH.locationGroupName), groupInfo ? truncateForSync(groupInfo.groupName, 'locationGroupName', { voucherCode, transNum, allowNull: true }) : null)
         .input('locationsDetail', sql.NVarChar(VOUCHER_SYNC_REAL_WIDTH.locationsDetail), truncateForSync(user.locationsDetail, 'locationsDetail', { voucherCode, transNum }))
         .input('locationDetailName', sql.NVarChar(VOUCHER_SYNC_REAL_WIDTH.locationDetailName), truncateForSync(locationDetailName, 'locationDetailName', { voucherCode, transNum, allowNull: true }))
         .input('valueAmt', sql.Numeric(18, 2), safeValueAmt)
@@ -853,11 +858,11 @@ async function redeemAndInsertGuarded({ user, transNum, voucherCode, precheck, c
         .query(`
           INSERT INTO dbo.VOUCHER_SYNC
             (userid, User_Name, TRANS_NUM, Voucher_Serial, Voucher_Code, Created_Date,
-             Status, Computer_name, Locations_Group, Locations_Detail, Location_DetailName, VALUE_AMT,
+             Status, Computer_name, Locations_Group, Location_GroupName, Locations_Detail, Location_DetailName, VALUE_AMT,
              Last_update, Sync, Sync_update)
           VALUES
             (@userid, @userName, @transNum, @voucherSerial, @voucherCode, GETDATE(),
-             @status, @computerName, @locationsGroup, @locationsDetail, @locationDetailName, @valueAmt,
+             @status, @computerName, @locationsGroup, @locationGroupName, @locationsDetail, @locationDetailName, @valueAmt,
              GETDATE(), @sync, @sync)
         `);
 

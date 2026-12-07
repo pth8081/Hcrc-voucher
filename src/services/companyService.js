@@ -18,7 +18,7 @@ async function list() {
   const result = await pool.request().query(`
     SELECT Id, CompanyCode, CompanyName, ContactName, ContactPhone, ContactEmail,
            Address, TaxCode, BankAccount, BankName, Status, CreatedDate, UpdatedDate,
-           CreatedByPartnerConnectionId, CompanyType
+           CreatedByPartnerConnectionId, CompanyType, LocationsGroupId
     FROM dbo.RedemptionCompanies
     ORDER BY CompanyName
   `);
@@ -64,7 +64,7 @@ async function getById(id) {
     .input('id', sql.Int, id)
     .query(`
       SELECT Id, CompanyCode, CompanyName, ContactName, ContactPhone, ContactEmail,
-             Address, TaxCode, BankAccount, BankName, Status, CompanyType
+             Address, TaxCode, BankAccount, BankName, Status, CompanyType, LocationsGroupId
       FROM dbo.RedemptionCompanies
       WHERE Id = @id
     `);
@@ -94,14 +94,17 @@ async function create(data) {
       .input('createdByPartnerConnectionId', sql.Int, data.createdByPartnerConnectionId || null)
       // v3.94 (xem sql/043): mac dinh REDEMPTION ("Cong ty thu hoi") - giu nguyen hanh vi hien co.
       .input('companyType', sql.NVarChar(20), normalizeCompanyType(data.companyType))
+      // sql/054: TUY CHON, admin tu gan - NULL = khong dong bo Locations_Group/Location_GroupName
+      // luc thu hoi (giu nguyen hanh vi cu), xem ghi chu day du trong migration.
+      .input('locationsGroupId', sql.Int, data.locationsGroupId || null)
       .query(`
         INSERT INTO dbo.RedemptionCompanies
           (CompanyCode, CompanyName, ContactName, ContactPhone, ContactEmail,
-           Address, TaxCode, BankAccount, BankName, Status, CreatedDate, CreatedByPartnerConnectionId, CompanyType)
+           Address, TaxCode, BankAccount, BankName, Status, CreatedDate, CreatedByPartnerConnectionId, CompanyType, LocationsGroupId)
         OUTPUT INSERTED.Id
         VALUES
           (@companyCode, @companyName, @contactName, @contactPhone, @contactEmail,
-           @address, @taxCode, @bankAccount, @bankName, 1, GETDATE(), @createdByPartnerConnectionId, @companyType)
+           @address, @taxCode, @bankAccount, @bankName, 1, GETDATE(), @createdByPartnerConnectionId, @companyType, @locationsGroupId)
       `);
     return result.recordset[0].Id;
   }, 'Ma cong ty (CompanyCode)');
@@ -154,7 +157,8 @@ async function update(id, data, updatedBy) {
         .input('taxCode', sql.NVarChar(50), data.taxCode || null)
         .input('bankAccount', sql.NVarChar(100), data.bankAccount || null)
         .input('bankName', sql.NVarChar(200), data.bankName || null)
-        .input('status', sql.Bit, data.status === undefined ? 1 : data.status);
+        .input('status', sql.Bit, data.status === undefined ? 1 : data.status)
+        .input('locationsGroupId', sql.Int, data.locationsGroupId || null);
       if (data.createdByPartnerConnectionId !== undefined) {
         request.input('createdByPartnerConnectionId', sql.Int, data.createdByPartnerConnectionId || null);
       }
@@ -173,6 +177,7 @@ async function update(id, data, updatedBy) {
             BankAccount = @bankAccount,
             BankName = @bankName,
             Status = @status,
+            LocationsGroupId = @locationsGroupId,
             UpdatedDate = GETDATE()
             ${setPartnerClause}
             ${setCompanyTypeClause}

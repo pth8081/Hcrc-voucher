@@ -137,4 +137,35 @@ async function getDetailNameByCode(code) {
   return result.recordset[0]?.LocationName || null;
 }
 
-module.exports = { listGroups, listDetails, createDetail, updateDetailName, getDetailNameByCode };
+/**
+ * sql/054 (theo yeu cau nguoi dung): tra { groupId, groupName } de dien VOUCHER_SYNC.Locations_Group/
+ * Location_GroupName luc thu hoi - di qua chuoi Diem tieu (code) -> Don vi thu hoi -> Cong ty ->
+ * Locations_Group (qua RedemptionCompanies.LocationsGroupId, admin tu gan o man "Don vi thu hoi").
+ * groupId = chinh Locations_Group.id (so, dung lam Locations_Group tren VOUCHER_SYNC), groupName =
+ * cot LocationType (KHONG phai LocationName - xem ghi chu chi tiet trong migration, da doi chieu
+ * thuc te voi du lieu cu: Locations_Group.id=13/LocationType='GomChuDau' khop dung voi
+ * VOUCHER_SYNC.Locations_Group=13/Location_GroupName='GomChuDau' cua he thong cu).
+ *
+ * Tra null neu THIEU BAT KY mat xich nao (diem tieu chua gan Don vi thu hoi/Cong ty, hoac Cong ty
+ * chua duoc admin gan LocationsGroupId) - giu nguyen hanh vi cu (2 cot do van NULL) cho den khi
+ * admin chu dong gan du, khong tu doan sai.
+ */
+async function getGroupInfoByLocationCode(code) {
+  if (!code) return null;
+  const pool = await getPool();
+  const result = await pool
+    .request()
+    .input('code', sql.NVarChar(20), code)
+    .query(`
+      SELECT lg.id AS GroupId, LTRIM(RTRIM(lg.LocationType)) AS GroupName
+      FROM dbo.Locations_Detail ld
+      INNER JOIN dbo.RedemptionUnits ru ON ru.LocationDetailId = ld.id
+      INNER JOIN dbo.RedemptionCompanies rc ON rc.Id = ru.CompanyId
+      INNER JOIN dbo.Locations_Group lg ON lg.id = rc.LocationsGroupId
+      WHERE LTRIM(RTRIM(ld.LocationCode)) = @code
+    `);
+  const row = result.recordset[0];
+  return row ? { groupId: row.GroupId, groupName: row.GroupName } : null;
+}
+
+module.exports = { listGroups, listDetails, createDetail, updateDetailName, getDetailNameByCode, getGroupInfoByLocationCode };

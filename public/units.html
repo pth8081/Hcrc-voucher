@@ -55,6 +55,15 @@
           công ty đang có điểm tiêu/tài khoản sang "Công ty đối tác" sẽ tự gỡ hết điểm tiêu và tắt
           chức năng thu hồi của các tài khoản đó (có hỏi xác nhận trước).
         </p>
+        <label>Nhóm địa điểm (đồng bộ DSmart - tùy chọn)</label>
+        <select id="companyLocationsGroup">
+          <option value="">-- Không đồng bộ --</option>
+        </select>
+        <p class="hint mb-6">
+          Chỉ cần gán nếu công ty này cần đồng bộ dữ liệu thu hồi sang hệ thống trung gian cũ của
+          DSmart (cột <code>Locations_Group</code>/<code>Location_GroupName</code> trên
+          <code>VOUCHER_SYNC</code>) - để trống nếu không áp dụng.
+        </p>
         <label>Người liên hệ</label>
         <input id="companyContactName" />
         <label>Số điện thoại</label>
