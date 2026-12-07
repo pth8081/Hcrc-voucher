@@ -41,7 +41,9 @@ let locationsCache = [];
 let unitsCache = [];
 let accessGroupsCache = [];
 let voucherConnectionsCache = [];
+let locationsGroupCache = [];
 const companyPartnerConnectionSelect = document.getElementById('companyPartnerConnection');
+const companyLocationsGroupSelect = document.getElementById('companyLocationsGroup');
 // Dung chung 1 "mo hinh sua" cho ca 3 danh sach (Cong ty/Diem tieu/Nhom quyen): bam "Sua" tren 1
 // dong se DO LAI chinh form "Them..." o tren (gon hon rat nhieu so voi sua ngay tren dong bang,
 // vi cac form nay co toi 9-10 truong) - giong het cach man "Ket noi API" lam, dung
@@ -60,6 +62,7 @@ let editingAccessGroupId = null;
     return;
   }
   await loadVoucherConnections();
+  await loadLocationsGroups();
   await loadCompanies();
   await loadUnits();
   await loadAccessGroups();
@@ -79,6 +82,19 @@ async function loadVoucherConnections() {
   companyPartnerConnectionSelect.innerHTML =
     '<option value="">-- Công ty của HCRC (không gán đối tác) --</option>' +
     voucherConnectionsCache.map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+}
+
+/** sql/054 (theo yeu cau nguoi dung): danh sach dong "Locations_Group" (he thong cu) de admin tu
+ * gan cho 1 Cong ty - dung lai API /locations/groups da co san (xem locationService.js). */
+async function loadLocationsGroups() {
+  try {
+    locationsGroupCache = await apiFetch('/locations/groups');
+  } catch (err) {
+    locationsGroupCache = [];
+  }
+  companyLocationsGroupSelect.innerHTML =
+    '<option value="">-- Không đồng bộ --</option>' +
+    locationsGroupCache.map((g) => `<option value="${g.id}">${escapeHtml(g.LocationType)} - ${escapeHtml(g.LocationName)}</option>`).join('');
 }
 
 async function loadLocations() {
@@ -253,6 +269,7 @@ function populateCompanyForm(c) {
   document.getElementById('companyName').value = c.CompanyName || '';
   document.getElementById('companyType').value = c.CompanyType === 'PARTNER' ? 'PARTNER' : 'REDEMPTION';
   companyPartnerConnectionSelect.value = c.CreatedByPartnerConnectionId ? String(c.CreatedByPartnerConnectionId) : '';
+  companyLocationsGroupSelect.value = c.LocationsGroupId ? String(c.LocationsGroupId) : '';
   document.getElementById('companyContactName').value = c.ContactName || '';
   document.getElementById('companyContactPhone').value = c.ContactPhone || '';
   document.getElementById('companyContactEmail').value = c.ContactEmail || '';
@@ -559,6 +576,7 @@ companyForm.addEventListener('submit', async (e) => {
     companyName: document.getElementById('companyName').value.trim(),
     companyType,
     createdByPartnerConnectionId: companyPartnerConnectionSelect.value ? Number(companyPartnerConnectionSelect.value) : null,
+    locationsGroupId: companyLocationsGroupSelect.value ? Number(companyLocationsGroupSelect.value) : null,
     contactName: document.getElementById('companyContactName').value.trim(),
     contactPhone: document.getElementById('companyContactPhone').value.trim(),
     contactEmail: document.getElementById('companyContactEmail').value.trim(),
