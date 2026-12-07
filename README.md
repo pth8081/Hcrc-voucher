@@ -2540,7 +2540,26 @@ trong giai doan dau da sua lai dung thanh `v4.0`/`v4.1` trong danh sach duoi day
 commit/PR cu tren GitHub van con ghi so cu, chi sua lai o day va `package.json` cho dung quy
 uoc ve sau).
 
-Ban **moi nhat (v4.17)**: theo yeu cau nguoi dung - them file `ecosystem.config.js` (cau hinh
+Ban **moi nhat (v4.18)**: theo yeu cau nguoi dung (dieu tra cung qua SSMS, doi chieu du lieu that) -
+he thong CU tung dien `VOUCHER_SYNC.Locations_Group`/`Location_GroupName` de dong bo sang 1
+database trung gian cho doi tac lay du lieu, nhung app nay truoc gio luon ghi NULL cho 2 cot do
+(lay tu `Users.Locations_Group` - truong chua tung co o nhap o man "Tai khoan" nen luon rong). Xac
+nhan qua du lieu that: `Locations_Group` (so) = `dbo.Locations_Group.id`, `Location_GroupName` xua
+nay lay tu cot `LocationType` (KHONG phai `LocationName`):
+- `sql/054`: them cot `RedemptionCompanies.LocationsGroupId` (tuy chon, ADMIN TU GAN - khong the tu
+  dong doan vi ten khong khop may moc duoc, vd "FUJIMART" can map toi dong "Fuji" co san).
+- `locationService.js`: ham moi `getGroupInfoByLocationCode()` - tra theo chuoi Diem tieu → Cong ty
+  → `LocationsGroupId` → `Locations_Group`, tra null neu thieu bat ky mat xich nao (giu nguyen hanh
+  vi cu, 2 cot van NULL cho den khi admin gan du).
+- `voucherService.js`: luc thu hoi, ghi `Locations_Group`/`Location_GroupName` theo CONG TY cua
+  diem tieu dang quet, thay vi theo tai khoan nhan vien (luon rong truoc day).
+- `units.html/js`: them o chon **"Nhom dia diem (dong bo DSmart)"** o man "Sua cong ty" de admin tu
+  gan cong ty nao khop dong `Locations_Group` nao - de trong neu khong ap dung (vd cong ty test).
+- Da test: 6 test logic backend (tra cuu dung chuoi lien ket, tra null khi thieu mat xich, luu dung
+  `LocationsGroupId` ca luc tao/sua cong ty) + Playwright voi CSP giong production xac nhan dropdown
+  hoat dong dung.
+
+Ban truoc do (v4.17): theo yeu cau nguoi dung - them file `ecosystem.config.js` (cau hinh
 PM2) o thu muc goc de app **tu khoi dong lai khi crash/khi may chu reboot**, khong con phai go tay
 tham so moi lan (tranh quen `--cwd` khien cot "Version" trong `pm2 list` hien "N/A" vinh vien):
 - `instances: 1` / `exec_mode: 'fork'` - KHONG bat nhan cluster mode cua PM2, vi app da tu quan
@@ -2556,7 +2575,7 @@ tham so moi lan (tranh quen `--cwd` khien cot "Version" trong `pm2 list` hien "N
 - Da test thuc te voi PM2 (sandbox): xac nhan app nhan dung version qua `cwd`, tu restart dung
   khi crash.
 
-Ban truoc do (v4.16): theo yeu cau nguoi dung - "Doi soat cheo Core" hien THEM 1 cot rieng
+Ban truoc do nua (v4.16): theo yeu cau nguoi dung - "Doi soat cheo Core" hien THEM 1 cot rieng
 **"Thoi gian tieu tai cua hang (Core)"** trong bang ket qua tren web VA file Excel, hien NGUYEN VAN
 gia tri Core tra ve (hoac "(NULL)" neu rong) cho TUNG dong - truoc day (v4.15) chi suy ra qua 1
 dong ghi chu phu khi CHUA KHOP, truong hop KHOP (gia tri rong - dung mong doi) khong thay duoc gia
