@@ -2540,7 +2540,18 @@ trong giai doan dau da sua lai dung thanh `v4.0`/`v4.1` trong danh sach duoi day
 commit/PR cu tren GitHub van con ghi so cu, chi sua lai o day va `package.json` cho dung quy
 uoc ve sau).
 
-Ban **moi nhat (v4.19)**: FIX LOI NGHIEM TRONG phat sinh tu v4.18 - gay MAT GIAO DICH that (Core
+Ban **moi nhat (v4.20)**: tiep noi v4.19 - sua dung do rong THAT cua bang legacy `Voucher_Exelogs`
+(xac nhan qua `INFORMATION_SCHEMA.COLUMNS` production): `p_tatus` chi rong `NVARCHAR(10)` (khong
+phai 20 nhu gia dinh ban dau), khien gia tri `'FAILED_CRITICAL'` (16 ky tu) VUOT QUA do rong, tu
+gay loi "String or binary data would be truncated" NGAY TAI chinh buoc ghi canh bao khan cap -
+day la nguyen nhan khien ca 2 kenh ghi canh bao deu that bai trong su co v4.19 (chi con log PM2
+la kenh du phong cuoi cung con song):
+- Doi ten trang thai ngan hon: `'FAILED_CRITICAL'` → `'CRITICAL'` (8 ky tu, vua du cho cot 10).
+- Cap nhat dung do rong THAT cho tat ca cot cua `Voucher_Exelogs` trong `systemLogService.js`:
+  `Messenger(500)`, `p_tatus(10)`, `p_key(30)`, `pro_name(150)`, `UniqueID_Group(50)` - truoc day
+  gia dinh sai (1000/20/60/300/100).
+
+Ban truoc do (v4.19): FIX LOI NGHIEM TRONG phat sinh tu v4.18 - gay MAT GIAO DICH that (Core
 da xac nhan thu hoi thanh cong nhung `VOUCHER_SYNC` khong ghi duoc gi ca) cho MOI voucher quet tai
 diem tieu thuoc cong ty CHUA duoc gan "Nhom dia diem". Phat hien qua dieu tra thuc te 3 voucher
 nguoi dung bao loi, lan ra log PM2 (`[CRITICAL][KHONG GHI DUOC CANH BAO VAO DB]`) vi ca 2 kenh ghi
@@ -2559,7 +2570,7 @@ canh bao du phong (DB) cung that bai theo:
   da phat hien) - can ra soat them log PM2 tu luc deploy v4.18 (07/12) toi khi fix nay duoc trien
   khai de tim du cac giao dich bi mat tuong tu.
 
-Ban truoc do (v4.18): theo yeu cau nguoi dung (dieu tra cung qua SSMS, doi chieu du lieu that) -
+Ban truoc do nua (v4.18): theo yeu cau nguoi dung (dieu tra cung qua SSMS, doi chieu du lieu that) -
 he thong CU tung dien `VOUCHER_SYNC.Locations_Group`/`Location_GroupName` de dong bo sang 1
 database trung gian cho doi tac lay du lieu, nhung app nay truoc gio luon ghi NULL cho 2 cot do
 (lay tu `Users.Locations_Group` - truong chua tung co o nhap o man "Tai khoan" nen luon rong). Xac
