@@ -849,7 +849,7 @@ async function redeemAndInsertGuarded({ user, transNum, voucherCode, precheck, c
         .input('voucherCode', sql.NVarChar(VOUCHER_SYNC_REAL_WIDTH.voucherCode), syncVoucherCode)
         .input('status', sql.NVarChar(240), 'REDEEMED')
         .input('computerName', sql.NVarChar(100), 'PARTNER_REDEMPTION_APP')
-        .input('locationsGroup', sql.NVarChar(VOUCHER_SYNC_REAL_WIDTH.locationsGroup), groupInfo ? String(groupInfo.groupId) : null)
+        .input('locationsGroup', sql.NVarChar(VOUCHER_SYNC_REAL_WIDTH.locationsGroup), truncateForSync(groupInfo ? String(groupInfo.groupId) : '', 'locationsGroup', { voucherCode, transNum }))
         .input('locationGroupName', sql.NVarChar(VOUCHER_SYNC_REAL_WIDTH.locationGroupName), groupInfo ? truncateForSync(groupInfo.groupName, 'locationGroupName', { voucherCode, transNum, allowNull: true }) : null)
         .input('locationsDetail', sql.NVarChar(VOUCHER_SYNC_REAL_WIDTH.locationsDetail), truncateForSync(user.locationsDetail, 'locationsDetail', { voucherCode, transNum }))
         .input('locationDetailName', sql.NVarChar(VOUCHER_SYNC_REAL_WIDTH.locationDetailName), truncateForSync(locationDetailName, 'locationDetailName', { voucherCode, transNum, allowNull: true }))
@@ -936,27 +936,32 @@ async function logScan({
   message,
   connectionName,
 }) {
+  // Cat bot chuoi dai hon do rong cot THAT truoc khi ghi - ham nay cung duoc dung de ghi CANH
+  // BAO KHAN CAP (coreConfirmedSuccess o tren), nen KHONG duoc phep tu vo tinh bi loi SQL
+  // "truncate" ma mat luon ca canh bao (da xay ra that trong production).
+  const cap = (value, maxLen) => (value === null || value === undefined ? null : String(value).slice(0, maxLen));
+
   const pool = await getPool();
   await pool
     .request()
     .input('userId', sql.Int, user ? user.userId : null)
-    .input('userName', sql.NVarChar(100), user ? user.username : null)
-    .input('locationsGroup', sql.NVarChar(100), user ? user.locationsGroup : null)
-    .input('locationsDetail', sql.NVarChar(100), user ? user.locationsDetail : null)
-    .input('voucherCode', sql.NVarChar(24), voucherCode)
-    .input('scanMethod', sql.NVarChar(20), scanMethod || 'MANUAL')
-    .input('action', sql.NVarChar(10), action)
-    .input('resultStatus', sql.NVarChar(20), resultStatus)
+    .input('userName', sql.NVarChar(100), user ? cap(user.username, 100) : null)
+    .input('locationsGroup', sql.NVarChar(100), user ? cap(user.locationsGroup, 100) : null)
+    .input('locationsDetail', sql.NVarChar(100), user ? cap(user.locationsDetail, 100) : null)
+    .input('voucherCode', sql.NVarChar(24), cap(voucherCode, 24))
+    .input('scanMethod', sql.NVarChar(20), cap(scanMethod || 'MANUAL', 20))
+    .input('action', sql.NVarChar(10), cap(action, 10))
+    .input('resultStatus', sql.NVarChar(20), cap(resultStatus, 20))
     .input('valueAmt', sql.Numeric(18, 2), valueAmt || null)
     .input('expiryDate', sql.DateTime, expiryDate ? new Date(expiryDate) : null)
     .input('issueDate', sql.DateTime, issueDate ? new Date(issueDate) : null)
     .input('httpStatus', sql.Int, httpStatus || null)
-    .input('message', sql.NVarChar(1000), message || null)
-    .input('clientIp', sql.NVarChar(60), clientIp || null)
+    .input('message', sql.NVarChar(1000), cap(message, 1000))
+    .input('clientIp', sql.NVarChar(60), cap(clientIp, 60))
     // He thong voucher (ten ket noi ApiConnections, vd "BRGmart"/"Fuji") da xu ly lan quet nay -
     // xem sql/026_add_connection_to_scan_logs.sql. null khi app chi dung fallback .env cu (chua
     // cau hinh ket noi nao) - khong co "ten he thong" nao de ghi trong truong hop do.
-    .input('connectionName', sql.NVarChar(100), connectionName || null)
+    .input('connectionName', sql.NVarChar(100), cap(connectionName, 100))
     .query(`
       INSERT INTO dbo.VoucherScanLogs
         (UserId, UserName, LocationsGroup, LocationsDetail, VoucherCode, ScanMethod,

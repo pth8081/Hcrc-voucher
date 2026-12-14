@@ -1,5 +1,15 @@
 const { sql, getPool } = require('../config/db');
 
+// Cat bot chuoi dai hon do rong cot THAT truoc khi ghi - ham nay dung de ghi CANH BAO KHAN
+// CAP (vd coreConfirmedSuccess o voucherService.js), nen KHONG duoc phep tu van bi loi SQL
+// "truncate" ma mat luon ca canh bao (da xay ra that: 1 dot ra soat phat hien ca buoc ghi
+// VOUCHER_SYNC LAN buoc ghi canh bao deu that bai vi chenh do dai cot, chi con console.error
+// la kenh du phong cuoi cung con hoat dong).
+function cap(value, maxLen) {
+  if (value === null || value === undefined) return null;
+  return String(value).slice(0, maxLen);
+}
+
 /**
  * Ghi log HE THONG (khac voi VoucherScanLogs la log THAO TAC NGUOI DUNG) vao bang
  * Voucher_Exelogs co san trong schema goc - dung dung dung y ban dau cua bang nay:
@@ -9,11 +19,11 @@ async function logExecution({ proName, pKey, uniqueIdGroup, status, message, det
   const pool = await getPool();
   await pool
     .request()
-    .input('messenger', sql.NVarChar(1000), message || null)
-    .input('pTatus', sql.NVarChar(20), status)
-    .input('pKey', sql.NVarChar(60), pKey || null)
-    .input('proName', sql.NVarChar(300), proName)
-    .input('uniqueIdGroup', sql.NVarChar(100), uniqueIdGroup || null)
+    .input('messenger', sql.NVarChar(1000), cap(message, 1000))
+    .input('pTatus', sql.NVarChar(20), cap(status, 20))
+    .input('pKey', sql.NVarChar(60), cap(pKey, 60))
+    .input('proName', sql.NVarChar(300), cap(proName, 300))
+    .input('uniqueIdGroup', sql.NVarChar(100), cap(uniqueIdGroup, 100))
     .input('syncRecord', sql.Int, syncRecord === undefined || syncRecord === null ? null : syncRecord)
     .input('iDesc', sql.NVarChar(sql.MAX), detail || null)
     .query(`

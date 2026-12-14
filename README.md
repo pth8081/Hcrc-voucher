@@ -2540,7 +2540,26 @@ trong giai doan dau da sua lai dung thanh `v4.0`/`v4.1` trong danh sach duoi day
 commit/PR cu tren GitHub van con ghi so cu, chi sua lai o day va `package.json` cho dung quy
 uoc ve sau).
 
-Ban **moi nhat (v4.18)**: theo yeu cau nguoi dung (dieu tra cung qua SSMS, doi chieu du lieu that) -
+Ban **moi nhat (v4.19)**: FIX LOI NGHIEM TRONG phat sinh tu v4.18 - gay MAT GIAO DICH that (Core
+da xac nhan thu hoi thanh cong nhung `VOUCHER_SYNC` khong ghi duoc gi ca) cho MOI voucher quet tai
+diem tieu thuoc cong ty CHUA duoc gan "Nhom dia diem". Phat hien qua dieu tra thuc te 3 voucher
+nguoi dung bao loi, lan ra log PM2 (`[CRITICAL][KHONG GHI DUOC CANH BAO VAO DB]`) vi ca 2 kenh ghi
+canh bao du phong (DB) cung that bai theo:
+- Nguyen nhan goc: `voucherService.js` dong v4.18 ghi `NULL` vao `VOUCHER_SYNC.Locations_Group` khi
+  `getGroupInfoByLocationCode()` tra ve null (cong ty chua gan `LocationsGroupId`) - nhung cot nay
+  **KHONG CHO PHEP NULL**, khien ca cau `INSERT` bi huy sau khi Core da thu hoi that. Sua lai: dung
+  chuoi rong `''` thay vi `null` (dung hanh vi an toan truoc day cua v4.17 tro ve truoc).
+- Loi phu di kem: buoc ghi canh bao du phong (`systemLogService.logExecution`/`voucherService.js`
+  `logScan()`) KHONG tu cat ngan chuoi truoc khi ghi, nen tung bi chinh loi "String or binary data
+  would be truncated" lam mat luon ca canh bao - gio da them buoc tu cat (`cap()`) truoc moi lan
+  ghi, dam bao canh bao khan cap khong bao gio bi mat lan thu 2.
+- Da khoi phuc thu cong 3 giao dich that bi mat (dung dung `transNum`/`transRef` that lay tu log
+  PM2) vao `VOUCHER_SYNC`.
+- **Quan trong**: loi nay anh huong MOI cong ty CHUA duoc gan "Nhom dia diem" (khong chi 3 voucher
+  da phat hien) - can ra soat them log PM2 tu luc deploy v4.18 (07/12) toi khi fix nay duoc trien
+  khai de tim du cac giao dich bi mat tuong tu.
+
+Ban truoc do (v4.18): theo yeu cau nguoi dung (dieu tra cung qua SSMS, doi chieu du lieu that) -
 he thong CU tung dien `VOUCHER_SYNC.Locations_Group`/`Location_GroupName` de dong bo sang 1
 database trung gian cho doi tac lay du lieu, nhung app nay truoc gio luon ghi NULL cho 2 cot do
 (lay tu `Users.Locations_Group` - truong chua tung co o nhap o man "Tai khoan" nen luon rong). Xac
@@ -2559,7 +2578,7 @@ nay lay tu cot `LocationType` (KHONG phai `LocationName`):
   `LocationsGroupId` ca luc tao/sua cong ty) + Playwright voi CSP giong production xac nhan dropdown
   hoat dong dung.
 
-Ban truoc do (v4.17): theo yeu cau nguoi dung - them file `ecosystem.config.js` (cau hinh
+Ban truoc do nua (v4.17): theo yeu cau nguoi dung - them file `ecosystem.config.js` (cau hinh
 PM2) o thu muc goc de app **tu khoi dong lai khi crash/khi may chu reboot**, khong con phai go tay
 tham so moi lan (tranh quen `--cwd` khien cot "Version" trong `pm2 list` hien "N/A" vinh vien):
 - `instances: 1` / `exec_mode: 'fork'` - KHONG bat nhan cluster mode cua PM2, vi app da tu quan
