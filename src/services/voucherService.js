@@ -462,7 +462,7 @@ async function redeemOneVoucher({ voucherCode, user, scanMethod, clientIp, conne
             proName: SYNC_PROC_NAME,
             pKey: transNum,
             uniqueIdGroup: voucherCode,
-            status: 'FAILED_CRITICAL',
+            status: 'CRITICAL',
             message: `Core da xac nhan thu hoi thanh cong (transRef=${err.coreTransRef || 'khong co'}) nhung ghi VOUCHER_SYNC that bai: ${err.message}. CAN DOI SOAT THU CONG NGAY - khong duoc quet lai ma nay qua app.`,
             syncRecord: 0,
           });

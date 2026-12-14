@@ -19,11 +19,16 @@ async function logExecution({ proName, pKey, uniqueIdGroup, status, message, det
   const pool = await getPool();
   await pool
     .request()
-    .input('messenger', sql.NVarChar(1000), cap(message, 1000))
-    .input('pTatus', sql.NVarChar(20), cap(status, 20))
-    .input('pKey', sql.NVarChar(60), cap(pKey, 60))
-    .input('proName', sql.NVarChar(300), cap(proName, 300))
-    .input('uniqueIdGroup', sql.NVarChar(100), cap(uniqueIdGroup, 100))
+    // Do rong THAT cua Voucher_Exelogs (bang legacy co san, KHAC voi gia dinh ban dau trong
+    // code - xac nhan qua INFORMATION_SCHEMA.COLUMNS production): Messenger(500), p_tatus(10),
+    // p_key(30), pro_name(150), UniqueID_Group(50). Gia tri 'FAILED_CRITICAL' (16 ky tu) VUOT
+    // QUA p_tatus(10) - chinh la nguyen nhan lam MAT CA canh bao khan cap trong su co thuc te
+    // (xem CHANGELOG v4.19) - da doi ten ngan hon ('CRITICAL') o voucherService.js.
+    .input('messenger', sql.NVarChar(500), cap(message, 500))
+    .input('pTatus', sql.NVarChar(10), cap(status, 10))
+    .input('pKey', sql.NVarChar(30), cap(pKey, 30))
+    .input('proName', sql.NVarChar(150), cap(proName, 150))
+    .input('uniqueIdGroup', sql.NVarChar(50), cap(uniqueIdGroup, 50))
     .input('syncRecord', sql.Int, syncRecord === undefined || syncRecord === null ? null : syncRecord)
     .input('iDesc', sql.NVarChar(sql.MAX), detail || null)
     .query(`
@@ -43,8 +48,8 @@ async function countFailedAttempts({ proName, pKey }) {
   const pool = await getPool();
   const result = await pool
     .request()
-    .input('proName', sql.NVarChar(300), proName)
-    .input('pKey', sql.NVarChar(60), pKey)
+    .input('proName', sql.NVarChar(150), proName)
+    .input('pKey', sql.NVarChar(30), pKey)
     .query(`
       SELECT COUNT(*) AS Attempts
       FROM dbo.Voucher_Exelogs
