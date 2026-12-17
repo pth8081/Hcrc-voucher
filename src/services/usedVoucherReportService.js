@@ -29,7 +29,7 @@ const MAX_LIST_ROWS = 3000;
  * companyId/redemptionUnitId/userId = null -> KHONG loc them (xem reportService.js, cung 1 bo
  * loc tai khoan/cong ty/diem thu hoi dung chung cho ca 3 bao cao).
  */
-async function listUsedVouchers({ fromDate, toDate, visibleLocationCodes, companyId, redemptionUnitId, userId, connectionIds, includeUntaggedConnections, invoiceNumber, maxRows }) {
+async function listUsedVouchers({ fromDate, toDate, visibleLocationCodes, companyId, redemptionUnitId, userId, connectionIds, includeUntaggedConnections, invoiceNumber, voucherCode, maxRows }) {
   const pool = await getPool();
   const request = pool.request();
 
@@ -100,6 +100,14 @@ async function listUsedVouchers({ fromDate, toDate, visibleLocationCodes, compan
   if (invoiceNumber) {
     request.input('invoiceNumber', sql.NVarChar(50), `%${invoiceNumber}%`);
     extraFilter += ' AND vri.InvoiceNumber LIKE @invoiceNumber';
+  }
+
+  // Tra cuu nhanh theo DUNG mã voucher (v4.21, theo yeu cau nguoi dung) - khop CHINH XAC (khong
+  // phai LIKE nhu so hoa don o tren), vi Voucher_Code la khoa duy nhat dung de tra ra 1 giao dich
+  // CU THE, khong phai tim gan dung 1 nhom giao dich.
+  if (voucherCode) {
+    request.input('voucherCode', sql.NVarChar(24), voucherCode);
+    extraFilter += ' AND LTRIM(RTRIM(vs.Voucher_Code)) = @voucherCode';
   }
 
   // v3.89: DATEADD(HOUR, -7, ...) sua loi gio hien thi lech 7 gio (mssql/tedious hieu nham

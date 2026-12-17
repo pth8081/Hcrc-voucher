@@ -18,6 +18,23 @@
   <div id="topbar"></div>
 
   <div class="container">
+    <!-- Tai khoan CHUA duoc gan vao cong ty nao (qua Diem tieu -> Don vi thu hoi -> Cong ty) -
+         chan hoan toan man quet, theo yeu cau nguoi dung (de bao cao/dong bo cho doi tac luon
+         xac dinh duoc Cong ty). Admin duoc mien - xem scan.js#checkScanEligibility(). -->
+    <div id="scanBlockedCard" class="card hidden">
+      <div class="scan-blocked-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>
+        </svg>
+      </div>
+      <h2 class="scan-blocked-title">Chưa thể quét voucher</h2>
+      <div class="warn-inline scan-blocked-msg">
+        Tài khoản của bạn <strong>chưa được gán vào công ty nào</strong> - vui lòng liên hệ
+        quản trị viên để được bổ sung thông tin trước khi sử dụng chức năng quét voucher.
+      </div>
+    </div>
+
+    <div id="scanMainContent">
     <div id="systemSwitchCard" class="card hidden">
       <span class="system-switch-label">Hệ thống voucher</span>
       <div id="systemSwitch" class="system-switch"></div>
@@ -101,6 +118,7 @@
         <tbody id="recentBody"><tr><td colspan="7" class="text-muted">Chưa có giao dịch</td></tr></tbody>
       </table>
       </div>
+    </div>
     </div>
   </div>
 

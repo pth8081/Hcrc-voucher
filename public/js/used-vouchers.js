@@ -6,6 +6,9 @@ const toDateInput = document.getElementById('toDate');
 const filterInvoiceInput = document.getElementById('filterInvoice');
 const reportBody = document.getElementById('reportBody');
 const exportBtn = document.getElementById('exportBtn');
+const quickLookupInput = document.getElementById('quickLookupInput');
+const quickLookupBtn = document.getElementById('quickLookupBtn');
+const quickLookupResult = document.getElementById('quickLookupResult');
 
 // v3.84: mac dinh "hom nay -> hom nay" (dong bo voi 2 bao cao con lai) - truoc day de trong ca 2
 // o (mac dinh xem TOAN BO lich su) theo yeu cau nguoi dung. Van xoa trong duoc 2 o nay de xem lai
@@ -16,8 +19,81 @@ toDateInput.value = today;
 
 document.getElementById('loadBtn').addEventListener('click', loadReport);
 exportBtn.addEventListener('click', exportExcel);
+quickLookupBtn.addEventListener('click', quickLookup);
+quickLookupInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') quickLookup(); });
 initReportFilters();
 loadReport();
+
+/**
+ * Tra cuu nhanh theo DUNG 1 ma voucher (v4.21, theo yeu cau nguoi dung) - rieng biet voi bang
+ * loc day du ben duoi: khong rang buoc khoang ngay, tim trong TOAN BO lich su, tra ve 1 giao
+ * dich CU THE (Voucher_Code la khoa duy nhat) thay vi 1 danh sach.
+ */
+async function quickLookup() {
+  const code = quickLookupInput.value.trim();
+  if (!code) {
+    showToast('Vui lòng nhập mã voucher cần tra cứu');
+    return;
+  }
+  quickLookupBtn.disabled = true;
+  quickLookupResult.classList.remove('hidden');
+  quickLookupResult.innerHTML = '<p class="hint">Đang tra cứu...</p>';
+  try {
+    const data = await apiFetch(`/reports/used-vouchers?voucherCode=${encodeURIComponent(code)}`);
+    if (data.unassignedLocation) {
+      quickLookupResult.innerHTML = '<div class="warn-inline">Tài khoản của bạn chưa được gán địa điểm/nhóm quyền xem báo cáo - vui lòng liên hệ quản trị viên.</div>';
+      return;
+    }
+    const row = data.rows[0];
+    if (!row) {
+      quickLookupResult.innerHTML = `
+        <div class="lookup-result-card not-found">
+          <div class="lookup-result-head">
+            <span class="lookup-result-code">${escapeHtml(code)}</span>
+            <span class="text-danger">Không tìm thấy / chưa được thu hồi</span>
+          </div>
+        </div>`;
+      return;
+    }
+    quickLookupResult.innerHTML = `
+      <div class="lookup-result-card">
+        <div class="lookup-result-head">
+          <span class="lookup-result-code">${escapeHtml(row.voucherCode)}</span>
+          <span class="badge-success">Đã sử dụng</span>
+        </div>
+        <div class="lookup-result-grid">
+          <div class="lookup-field">
+            <span class="lookup-label">Công ty</span>
+            <span class="lookup-value">${escapeHtml(row.companyName)}</span>
+          </div>
+          <div class="lookup-field">
+            <span class="lookup-label">Điểm tiêu</span>
+            <span class="lookup-value">${escapeHtml(row.pointName)}</span>
+          </div>
+          <div class="lookup-field">
+            <span class="lookup-label">Giá trị</span>
+            <span class="lookup-value">${fmtMoney(row.valueAmt)}</span>
+          </div>
+          <div class="lookup-field">
+            <span class="lookup-label">Ngày giờ thu hồi</span>
+            <span class="lookup-value">${fmtDate(row.createdDate)}</span>
+          </div>
+          <div class="lookup-field">
+            <span class="lookup-label">Người thu hồi</span>
+            <span class="lookup-value">${escapeHtml(row.userName || '-')}</span>
+          </div>
+          <div class="lookup-field">
+            <span class="lookup-label">Số hóa đơn</span>
+            <span class="lookup-value">${row.invoiceNumber ? escapeHtml(row.invoiceNumber) : '-'}</span>
+          </div>
+        </div>
+      </div>`;
+  } catch (err) {
+    quickLookupResult.innerHTML = `<div class="warn-inline">Lỗi tra cứu: ${escapeHtml(err.message)}</div>`;
+  } finally {
+    quickLookupBtn.disabled = false;
+  }
+}
 
 function buildQuery() {
   const params = new URLSearchParams();

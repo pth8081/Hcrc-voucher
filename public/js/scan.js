@@ -1,6 +1,8 @@
 requireAuth();
 renderTopbar('scan');
 
+const scanBlockedCard = document.getElementById('scanBlockedCard');
+const scanMainContent = document.getElementById('scanMainContent');
 const voucherInput = document.getElementById('voucherInput');
 const cameraBtn = document.getElementById('cameraBtn');
 const qrReaderEl = document.getElementById('qr-reader');
@@ -68,8 +70,7 @@ let recentRows = [];
 let selectedConnectionId = null;
 let selectedConnectionName = null;
 
-focusInput();
-loadSystemOptions();
+checkScanEligibility();
 
 batchClearBtn.addEventListener('click', clearBatchList);
 batchRedeemAllBtn.addEventListener('click', openRedeemConfirm);
@@ -80,6 +81,28 @@ batchContinueBtn.addEventListener('click', () => {
   batchResultCard.classList.add('hidden');
   focusInput();
 });
+
+// Kiem tra tai khoan co duoc gan vao cong ty nao chua TRUOC khi hien giao dien quet - theo yeu
+// cau nguoi dung (xem voucher.controller.js#scanEligibility). Day CHI la kiem tra o GIAO DIEN de
+// an/hien dung noi dung - server van tu kiem tra lai khi goi check/redeem that su du man hinh co
+// bi qua mat/sua doi hay khong (voucherService.js#assertUserHasCompany).
+async function checkScanEligibility() {
+  try {
+    const { eligible } = await apiFetch('/vouchers/scan-eligibility');
+    if (!eligible) {
+      scanBlockedCard.classList.remove('hidden');
+      scanMainContent.classList.add('hidden');
+      return;
+    }
+  } catch (err) {
+    // Loi mang/server o buoc kiem tra nay khong nen chan han nguoi dung quet (vd mat mang tam
+    // thoi) - cu hien giao dien binh thuong nhu truoc day, server van la lop chan that su.
+    // eslint-disable-next-line no-console
+    console.error('Không kiểm tra được điều kiện quét voucher:', err.message);
+  }
+  focusInput();
+  loadSystemOptions();
+}
 
 async function loadSystemOptions() {
   try {

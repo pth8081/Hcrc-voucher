@@ -12,6 +12,25 @@ const { SYNC_PROC_NAME } = require('../utils/syncConstants');
 const { VOUCHER_STATUS } = coreVoucherService;
 
 /**
+ * Chan quet/thu hoi neu tai khoan CHUA duoc gan vao cong ty nao (qua chuoi Diem tieu -> Don vi
+ * thu hoi -> Cong ty) - theo yeu cau nguoi dung: nhung giao dich tu tai khoan "mo coi" nhu vay
+ * khong xac dinh duoc Cong ty/Nhom dia diem khi bao cao/dong bo cho doi tac. Admin (role=1) duoc
+ * MIEN de con dang nhap vao sua/test duoc binh thuong. Goi o CA 3 diem vao (check/redeem/redeem
+ * batch) - khong chi chan tren giao dien, vi client co the goi thang API ma bo qua buoc kiem tra
+ * o man hinh.
+ */
+async function assertUserHasCompany(user) {
+  if (Number(user.role) === 1) return;
+  const company = await locationService.getCompanyByLocationCode(user.locationsDetail);
+  if (!company) {
+    const err = new Error('Tai khoan chua duoc gan vao cong ty nao');
+    err.statusCode = 403;
+    err.publicMessage = 'Tài khoản của bạn chưa được gán vào công ty nào - vui lòng liên hệ quản trị viên để được bổ sung thông tin trước khi sử dụng chức năng quét voucher.';
+    throw err;
+  }
+}
+
+/**
  * Doi chieu `connectionId` nguoi dung gui len (co the de trong) voi danh sach he thong voucher
  * TAI KHOAN DO duoc phep dung (xem userVoucherSystemService.js) - BAT BUOC kiem tra lai o server,
  * khong the chi dua vao o chon tren man hinh Quet voucher (client co the bi sua/bo qua). Tra ve
@@ -217,6 +236,7 @@ function isExpiredByDate(expiryDateStr) {
  * vi local chua co (co the da bi tieu qua kenh khac ngoai app nay).
  */
 async function checkVoucher({ voucherCode, user, scanMethod, connectionId: requestedConnectionId }) {
+  await assertUserHasCompany(user);
   guessGuard.assertNotLocked(user.userId);
   return withUserScanLock(user.userId, async () => {
     const connectionId = await withDiagnostic('xac dinh he thong voucher duoc phep dung', () =>
@@ -347,6 +367,7 @@ async function checkVoucher({ voucherCode, user, scanMethod, connectionId: reque
  * kiem tra "da co ban ghi" ma KHONG can goi Core nua.
  */
 async function redeemVoucher({ voucherCode, user, scanMethod, clientIp, connectionId: requestedConnectionId }) {
+  await assertUserHasCompany(user);
   guessGuard.assertNotLocked(user.userId);
   redeemRateLimit.assertNotLocked(user.userId);
   return withUserScanLock(user.userId, () =>
@@ -606,6 +627,7 @@ function sanitizeInvoiceNumber(raw) {
 }
 
 async function redeemVoucherBatch({ voucherCodes, user, scanMethod, clientIp, connectionId, invoiceNumber: rawInvoiceNumber }) {
+  await assertUserHasCompany(user);
   if (!Array.isArray(voucherCodes) || !voucherCodes.length) {
     const err = new Error('Danh sach ma voucher rong');
     err.statusCode = 400;
@@ -974,4 +996,4 @@ async function logScan({
     `);
 }
 
-module.exports = { checkVoucher, redeemVoucher, redeemVoucherBatch, MAX_BATCH_SIZE };
+module.exports = { checkVoucher, redeemVoucher, redeemVoucherBatch, MAX_BATCH_SIZE, assertUserHasCompany };
