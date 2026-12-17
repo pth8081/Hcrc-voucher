@@ -229,6 +229,7 @@ async function usedVouchers(req, res, next) {
       connectionIds,
       includeUntaggedConnections,
       invoiceNumber: req.query.invoiceNumber ? String(req.query.invoiceNumber).trim().slice(0, 50) : null,
+      voucherCode: req.query.voucherCode ? String(req.query.voucherCode).trim().slice(0, 24) : null,
       maxRows: maxRows + 1,
     });
     const truncated = rows.length > maxRows;

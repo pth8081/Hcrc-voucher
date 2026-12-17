@@ -168,4 +168,37 @@ async function getGroupInfoByLocationCode(code) {
   return row ? { groupId: row.GroupId, groupName: row.GroupName } : null;
 }
 
-module.exports = { listGroups, listDetails, createDetail, updateDetailName, getDetailNameByCode, getGroupInfoByLocationCode };
+/**
+ * Tra Cong ty (Id/Ten) theo ma Diem tieu, qua chuoi Diem tieu -> Don vi thu hoi -> Cong ty - DUNG
+ * o buoc LocationsGroupId (khac getGroupInfoByLocationCode() o tren), vi can biet CHI RIENG viec
+ * tai khoan co thuoc cong ty nao hay chua (de chan quet - theo yeu cau nguoi dung), khong lien
+ * quan gi toi viec cong ty do da duoc gan "Nhom dia diem" de dong bo DSmart hay chua.
+ *
+ * Tra null neu Diem tieu chua gan Don vi thu hoi/Cong ty nao (tai khoan "chua duoc gan cong ty").
+ */
+async function getCompanyByLocationCode(code) {
+  if (!code) return null;
+  const pool = await getPool();
+  const result = await pool
+    .request()
+    .input('code', sql.NVarChar(20), code)
+    .query(`
+      SELECT rc.Id AS CompanyId, rc.CompanyName
+      FROM dbo.Locations_Detail ld
+      INNER JOIN dbo.RedemptionUnits ru ON ru.LocationDetailId = ld.id
+      INNER JOIN dbo.RedemptionCompanies rc ON rc.Id = ru.CompanyId
+      WHERE LTRIM(RTRIM(ld.LocationCode)) = @code
+    `);
+  const row = result.recordset[0];
+  return row ? { companyId: row.CompanyId, companyName: row.CompanyName } : null;
+}
+
+module.exports = {
+  listGroups,
+  listDetails,
+  createDetail,
+  updateDetailName,
+  getDetailNameByCode,
+  getGroupInfoByLocationCode,
+  getCompanyByLocationCode,
+};

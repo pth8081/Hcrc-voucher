@@ -19,6 +19,18 @@
   <div id="topbar"></div>
 
   <div class="container container-wide">
+    <!-- Tra cuu nhanh theo mã voucher (v4.21, theo yeu cau nguoi dung) - rieng biet voi bang loc
+         day du ben duoi, khong can chon khoang ngay/cong ty gi ca, go dung ma la ra ngay thong tin -->
+    <div class="card">
+      <h2>Tra cứu nhanh theo mã voucher</h2>
+      <p class="hint">Nhập đúng mã voucher để xem ngay: tiêu ở điểm nào, công ty nào, giá trị bao nhiêu, ngày giờ nào - không cần chọn khoảng ngày.</p>
+      <div class="flex gap-10 quick-lookup-row">
+        <input id="quickLookupInput" type="text" placeholder="Nhập mã voucher..." class="quick-lookup-input" maxlength="24" />
+        <button id="quickLookupBtn" class="btn-primary">Tra cứu</button>
+      </div>
+      <div id="quickLookupResult" class="mt-16 hidden"></div>
+    </div>
+
     <div class="card">
       <h2>Danh sách voucher đã sử dụng</h2>
       <p class="hint">

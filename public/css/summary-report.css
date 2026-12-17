@@ -94,3 +94,22 @@ tr.grand-total-row td {
   font-weight: 700;
   border-top: 2px solid var(--ink-900);
 }
+
+/* Tra cuu nhanh theo ma voucher - xem used-vouchers.html/js (v4.21) */
+.quick-lookup-row { max-width: 520px; }
+.quick-lookup-input { flex: 1; }
+.lookup-result-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  background: var(--primary-light);
+}
+.lookup-result-card.not-found { background: var(--danger-light); }
+.lookup-result-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; flex-wrap: wrap; gap: 8px; }
+.lookup-result-code { font-size: 18px; font-weight: 700; color: var(--ink-900); font-family: monospace; letter-spacing: 0.5px; }
+.badge-success { background: var(--green-light); color: var(--green-dark); border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 600; }
+.lookup-result-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 24px; }
+.lookup-field { display: flex; flex-direction: column; gap: 3px; }
+.lookup-label { font-size: 12px; color: var(--muted); }
+.lookup-value { font-size: 15px; font-weight: 600; color: var(--ink-900); }
+@media (max-width: 720px) { .lookup-result-grid { grid-template-columns: 1fr; } }

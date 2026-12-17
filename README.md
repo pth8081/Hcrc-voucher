@@ -2540,7 +2540,23 @@ trong giai doan dau da sua lai dung thanh `v4.0`/`v4.1` trong danh sach duoi day
 commit/PR cu tren GitHub van con ghi so cu, chi sua lai o day va `package.json` cho dung quy
 uoc ve sau).
 
-Ban **moi nhat (v4.20)**: tiep noi v4.19 - sua dung do rong THAT cua bang legacy `Voucher_Exelogs`
+Ban **moi nhat (v4.21)**: theo yeu cau nguoi dung - 2 tinh nang moi cho bao cao voucher:
+- **Tra cuu nhanh theo ma voucher**: them o tim kiem o dau trang "Voucher da su dung" - nhap dung
+  ma voucher la ra ngay 1 the ket qua rieng (Cong ty, Diem tieu, Gia tri, Ngay gio thu hoi, Nguoi
+  thu hoi, So hoa don), khong can chon khoang ngay nhu bang loc day du ben duoi. Dung chung ham
+  `listUsedVouchers()` (`usedVoucherReportService.js`, them tham so `voucherCode` - khop CHINH
+  XAC, khac `invoiceNumber` khop gan dung) nen tu dong ke thua dung quyen xem bao cao hien co.
+- **Chan quet voucher khi tai khoan chua duoc gan vao cong ty nao**: theo chuoi Diem tieu -> Don
+  vi thu hoi -> Cong ty (ham moi `locationService.js#getCompanyByLocationCode()`) - neu khong ra
+  duoc Cong ty nao, man "Quet voucher" hien thong bao do yeu cau lien he quan tri vien, an het
+  giao dien quet (`voucherService.js#assertUserHasCompany()`, endpoint moi
+  `GET /vouchers/scan-eligibility`). **Admin (role=1) duoc MIEN** de con dang nhap sua/test binh
+  thuong. Kiem tra CA O SERVER (check/redeem/redeem-batch deu goi lai `assertUserHasCompany()`,
+  khong chi an/hien giao dien) de khong the bi qua mat neu goi thang API.
+- Da test: 8 test logic backend (tra cuu dung/sai du lieu, chan dung/khong chan dung quyen admin,
+  loc voucherCode chinh xac) + Playwright voi CSP giong production xac nhan ca 2 man hinh.
+
+Ban truoc do (v4.20): tiep noi v4.19 - sua dung do rong THAT cua bang legacy `Voucher_Exelogs`
 (xac nhan qua `INFORMATION_SCHEMA.COLUMNS` production): `p_tatus` chi rong `NVARCHAR(10)` (khong
 phai 20 nhu gia dinh ban dau), khien gia tri `'FAILED_CRITICAL'` (16 ky tu) VUOT QUA do rong, tu
 gay loi "String or binary data would be truncated" NGAY TAI chinh buoc ghi canh bao khan cap -
@@ -2551,7 +2567,7 @@ la kenh du phong cuoi cung con song):
   `Messenger(500)`, `p_tatus(10)`, `p_key(30)`, `pro_name(150)`, `UniqueID_Group(50)` - truoc day
   gia dinh sai (1000/20/60/300/100).
 
-Ban truoc do (v4.19): FIX LOI NGHIEM TRONG phat sinh tu v4.18 - gay MAT GIAO DICH that (Core
+Ban truoc do nua (v4.19): FIX LOI NGHIEM TRONG phat sinh tu v4.18 - gay MAT GIAO DICH that (Core
 da xac nhan thu hoi thanh cong nhung `VOUCHER_SYNC` khong ghi duoc gi ca) cho MOI voucher quet tai
 diem tieu thuoc cong ty CHUA duoc gan "Nhom dia diem". Phat hien qua dieu tra thuc te 3 voucher
 nguoi dung bao loi, lan ra log PM2 (`[CRITICAL][KHONG GHI DUOC CANH BAO VAO DB]`) vi ca 2 kenh ghi
