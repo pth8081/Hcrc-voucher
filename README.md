@@ -2540,7 +2540,21 @@ trong giai doan dau da sua lai dung thanh `v4.0`/`v4.1` trong danh sach duoi day
 commit/PR cu tren GitHub van con ghi so cu, chi sua lai o day va `package.json` cho dung quy
 uoc ve sau).
 
-Ban **moi nhat (v4.21)**: theo yeu cau nguoi dung - 2 tinh nang moi cho bao cao voucher:
+Ban **moi nhat (v4.22)**: sua loi THAT nguoi dung bao cao kem anh chup + log PM2 - 1 don vi dung
+loai may quet "chen thang ca chuoi vao o nhap" (khong gia lap tung phim bam qua `keydown` nhu da
+so may quet HID khac) khien `scan.js` dem thieu so lan go phim (`keyTimestamps` rong hoac thieu so
+voi do dai ma) nen bi coi nham la **go tay** va bi tu choi ("Không nhận diện được thao tác quét"),
+du quet dung va nhanh:
+- Them theo doi THEM qua su kien `input` (luon no voi MOI cach thay doi gia tri cua o nhap, ke ca
+  chen thang 1 lan - khac `keydown` chi no khi co phim bam that) - tinh thoi gian tu ky tu DAU den
+  ky tu CUOI xuat hien trong o, KHONG tinh thoi gian nguoi dung cho roi moi bam Enter sau do.
+  Chap nhan la quet that neu THOA 1 TRONG 2 dieu kien (keydown HOAC input-timing) - khong bo dieu
+  kien keydown cu (van giu nguyen hanh vi cho cac may quet dang hoat dong binh thuong).
+- Da test: 2 test Playwright (gia lap dung `setRangeText()` + `dispatchEvent('input')` mo phong
+  may quet chen thang khong qua `keydown` - xac nhan duoc chap nhan; gia lap go tay that qua
+  `keyboard.type()` cham - xac nhan VAN bi tu choi dung nhu truoc, khong lam yeu di kiem soat cu).
+
+Ban truoc do (v4.21): theo yeu cau nguoi dung - 2 tinh nang moi cho bao cao voucher:
 - **Tra cuu nhanh theo ma voucher**: them o tim kiem o dau trang "Voucher da su dung" - nhap dung
   ma voucher la ra ngay 1 the ket qua rieng (Cong ty, Diem tieu, Gia tri, Ngay gio thu hoi, Nguoi
   thu hoi, So hoa don), khong can chon khoang ngay nhu bang loc day du ben duoi. Dung chung ham
@@ -2556,7 +2570,7 @@ Ban **moi nhat (v4.21)**: theo yeu cau nguoi dung - 2 tinh nang moi cho bao cao 
 - Da test: 8 test logic backend (tra cuu dung/sai du lieu, chan dung/khong chan dung quyen admin,
   loc voucherCode chinh xac) + Playwright voi CSP giong production xac nhan ca 2 man hinh.
 
-Ban truoc do (v4.20): tiep noi v4.19 - sua dung do rong THAT cua bang legacy `Voucher_Exelogs`
+Ban truoc do nua (v4.20): tiep noi v4.19 - sua dung do rong THAT cua bang legacy `Voucher_Exelogs`
 (xac nhan qua `INFORMATION_SCHEMA.COLUMNS` production): `p_tatus` chi rong `NVARCHAR(10)` (khong
 phai 20 nhu gia dinh ban dau), khien gia tri `'FAILED_CRITICAL'` (16 ky tu) VUOT QUA do rong, tu
 gay loi "String or binary data would be truncated" NGAY TAI chinh buoc ghi canh bao khan cap -
