@@ -57,6 +57,16 @@ const SCAN_MIN_LENGTH = 4;
 const SCAN_MAX_MS_PER_CHAR = 40;
 let keyTimestamps = [];
 
+// v4.22 (loi THAT nguoi dung bao cao kem log): 1 so may quet (kieu "chen thang ca chuoi" - khong
+// gia lap tung phim bam qua keydown nhu da so may quet HID khac) khien keyTimestamps o tren luon
+// RONG hoac thieu so voi do dai ma, nen bi coi nham la go tay (du quet rat nhanh/dung). Theo doi
+// THEM moc thoi gian qua su kien 'input' (luon no voi MOI cach thay doi gia tri, ke ca chen thang
+// 1 lan) lam tin hieu DU PHONG: neu toan bo chuoi xuat hien xong trong 1 khoang thoi gian cuc ngan
+// (tu lan 'input' DAU den lan 'input' CUOI, khong tinh thoi gian cho nguoi bam Enter sau do) thi
+// van coi la quet that, du keydown khong dem du.
+let firstInputAt = null;
+let lastInputAt = null;
+
 let lastScanMethod = 'HID_SCANNER';
 let html5QrCode = null;
 let cameraRunning = false;
@@ -160,6 +170,17 @@ voucherInput.addEventListener('keydown', (e) => {
   }
 });
 
+voucherInput.addEventListener('input', () => {
+  const now = Date.now();
+  if (voucherInput.value.length > 0) {
+    if (firstInputAt === null) firstInputAt = now;
+    lastInputAt = now;
+  } else {
+    firstInputAt = null;
+    lastInputAt = null;
+  }
+});
+
 voucherInput.addEventListener('paste', (e) => {
   e.preventDefault();
   rejectManualEntry();
@@ -175,16 +196,20 @@ cameraBtn.addEventListener('click', toggleCamera);
 function focusInput() {
   voucherInput.value = '';
   keyTimestamps = [];
+  firstInputAt = null;
+  lastInputAt = null;
   voucherInput.focus();
 }
 
 function handleScanSubmit() {
   const value = voucherInput.value.trim();
   const timestamps = keyTimestamps;
+  const inputStartedAt = firstInputAt;
+  const inputEndedAt = lastInputAt;
   keyTimestamps = [];
   if (!value) return;
 
-  if (!looksLikeGenuineScan(value, timestamps)) {
+  if (!looksLikeGenuineScan(value, timestamps, inputStartedAt, inputEndedAt)) {
     rejectManualEntry();
     return;
   }
@@ -195,12 +220,26 @@ function handleScanSubmit() {
 }
 
 /** Doan tin hieu quet that (nhanh, deu) khac voi go tay (cham, khong deu). */
-function looksLikeGenuineScan(value, timestamps) {
+function looksLikeGenuineScan(value, timestamps, inputStartedAt, inputEndedAt) {
   if (value.length < SCAN_MIN_LENGTH) return false;
+  return looksLikeGenuineScanByKeydown(value, timestamps) || looksLikeGenuineScanByInputTiming(value, inputStartedAt, inputEndedAt);
+}
+
+function looksLikeGenuineScanByKeydown(value, timestamps) {
   if (timestamps.length < value.length) return false; // co ky tu khong qua keydown (vd dan)
   if (timestamps.length <= 1) return true;
   const elapsed = timestamps[timestamps.length - 1] - timestamps[0];
   const maxAllowed = (timestamps.length - 1) * SCAN_MAX_MS_PER_CHAR;
+  return elapsed <= maxAllowed;
+}
+
+/** Du phong cho may quet khong gia lap keydown tung ky tu (xem ghi chu o khai bao firstInputAt
+ * o tren) - do thoi gian tu ky tu DAU den ky tu CUOI xuat hien trong o (qua su kien 'input'),
+ * KHONG tinh thoi gian nguoi dung cho roi moi bam Enter sau do. */
+function looksLikeGenuineScanByInputTiming(value, inputStartedAt, inputEndedAt) {
+  if (!inputStartedAt || !inputEndedAt) return false;
+  const elapsed = inputEndedAt - inputStartedAt;
+  const maxAllowed = Math.max(1, value.length - 1) * SCAN_MAX_MS_PER_CHAR;
   return elapsed <= maxAllowed;
 }
 
