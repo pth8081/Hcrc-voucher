@@ -2540,7 +2540,16 @@ trong giai doan dau da sua lai dung thanh `v4.0`/`v4.1` trong danh sach duoi day
 commit/PR cu tren GitHub van con ghi so cu, chi sua lai o day va `package.json` cho dung quy
 uoc ve sau).
 
-Ban **moi nhat (v4.22)**: sua loi THAT nguoi dung bao cao kem anh chup + log PM2 - 1 don vi dung
+Ban **moi nhat (v4.23)**: tiep noi v4.22 - may quet Zebra DS9308 cua 1 don vi van bi tu choi nham
+la go tay du da co fix v4.22 (chi xu ly truong hop THIEU keydown, khong xu ly truong hop may quet
+GO CHAM hon nguong cu). Nghi do thong so "Inter-Character Delay" (do tre giua ky tu) cua dong may
+Zebra bi cau hinh cao hon mac dinh - theo yeu cau nguoi dung, nang nguong toc do cho phep tu
+**40ms/ky tu len 150ms/ky tu** (`scan.js#SCAN_MAX_MS_PER_CHAR`) - van du chat de chan go tay that
+(go lien tuc 10+ ky tu duoi muc nay gan nhu bat kha thi voi nguoi), nhung du long cho ca may quet
+cau hinh do tre cao. Da test lai bang Playwright: may quet 100ms/ky tu (duoi nguong moi) duoc
+chap nhan, go tay 200ms/ky tu (tren nguong moi) van bi tu choi dung nhu mong doi.
+
+Ban truoc do (v4.22): sua loi THAT nguoi dung bao cao kem anh chup + log PM2 - 1 don vi dung
 loai may quet "chen thang ca chuoi vao o nhap" (khong gia lap tung phim bam qua `keydown` nhu da
 so may quet HID khac) khien `scan.js` dem thieu so lan go phim (`keyTimestamps` rong hoac thieu so
 voi do dai ma) nen bi coi nham la **go tay** va bi tu choi ("Không nhận diện được thao tác quét"),
@@ -2554,7 +2563,7 @@ du quet dung va nhanh:
   may quet chen thang khong qua `keydown` - xac nhan duoc chap nhan; gia lap go tay that qua
   `keyboard.type()` cham - xac nhan VAN bi tu choi dung nhu truoc, khong lam yeu di kiem soat cu).
 
-Ban truoc do (v4.21): theo yeu cau nguoi dung - 2 tinh nang moi cho bao cao voucher:
+Ban truoc do nua (v4.21): theo yeu cau nguoi dung - 2 tinh nang moi cho bao cao voucher:
 - **Tra cuu nhanh theo ma voucher**: them o tim kiem o dau trang "Voucher da su dung" - nhap dung
   ma voucher la ra ngay 1 the ket qua rieng (Cong ty, Diem tieu, Gia tri, Ngay gio thu hoi, Nguoi
   thu hoi, So hoa don), khong can chon khoang ngay nhu bang loc day du ben duoi. Dung chung ham
