@@ -54,7 +54,13 @@ let batchItems = []; // { voucherCode, valueAmt, voucherSerial }
 // phat hien qua TOC DO go phim: may quet dua ky tu ve gan nhu tuc thi (vai ms/ky tu), trong khi
 // nguoi go tay nhanh nhat cung mat toi thieu vai chuc ms/ky tu.
 const SCAN_MIN_LENGTH = 4;
-const SCAN_MAX_MS_PER_CHAR = 40;
+// v4.23 (loi THAT nguoi dung bao cao - may Zebra DS9308): nguong 40ms/ky tu qua chat voi 1 so may
+// quet co cau hinh "Inter-Character Delay" (do tre giua cac ky tu khi go ra) cao hon mac dinh -
+// nguoi dung xac nhan la MAY QUET THAT nhung van bi tu choi nham la go tay du da co fix v4.22 (vi
+// v4.22 chi xu ly truong hop THIEU keydown, khong xu ly truong hop CHAM hon nguong). Nang len
+// 150ms/ky tu - van du chat voi nguoi go tay (go lien tuc 10+ ky tu duoi muc nay gan nhu bat kha
+// thi) nhung du long voi cac may quet gan cau hinh do tre giua ky tu cao.
+const SCAN_MAX_MS_PER_CHAR = 150;
 let keyTimestamps = [];
 
 // v4.22 (loi THAT nguoi dung bao cao kem log): 1 so may quet (kieu "chen thang ca chuoi" - khong
