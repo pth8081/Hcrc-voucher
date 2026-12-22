@@ -54,24 +54,23 @@ let batchItems = []; // { voucherCode, valueAmt, voucherSerial }
 // phat hien qua TOC DO go phim: may quet dua ky tu ve gan nhu tuc thi (vai ms/ky tu), trong khi
 // nguoi go tay nhanh nhat cung mat toi thieu vai chuc ms/ky tu.
 const SCAN_MIN_LENGTH = 4;
-// v4.23 (loi THAT nguoi dung bao cao - may Zebra DS9308): nguong 40ms/ky tu qua chat voi 1 so may
-// quet co cau hinh "Inter-Character Delay" (do tre giua cac ky tu khi go ra) cao hon mac dinh -
-// nguoi dung xac nhan la MAY QUET THAT nhung van bi tu choi nham la go tay du da co fix v4.22 (vi
-// v4.22 chi xu ly truong hop THIEU keydown, khong xu ly truong hop CHAM hon nguong). Nang len
-// 150ms/ky tu - van du chat voi nguoi go tay (go lien tuc 10+ ky tu duoi muc nay gan nhu bat kha
-// thi) nhung du long voi cac may quet gan cau hinh do tre giua ky tu cao.
+// Nguong khi co Enter - long hon de chiu duoc may quet cau hinh do tre giua ky tu cao.
 const SCAN_MAX_MS_PER_CHAR = 150;
-let keyTimestamps = [];
+// v4.24: nhieu may quet (vd Zebra DS9308 mac dinh) KHONG gui Enter - tu nhan ma khi o nhap ngung
+// thay doi. Nguong chat hon han va doi do dai toi thieu lon hon vi khong co Enter xac nhan.
+const AUTO_SUBMIT_IDLE_MS = 300;
+const AUTO_SUBMIT_MIN_LENGTH = 8;
+const AUTO_SUBMIT_MAX_MS_PER_CHAR = 60;
+// Ngung lau hon muc nay = bat dau 1 lan quet MOI, noi dung cu con sot trong o bi bo di.
+const NEW_SCAN_GAP_MS = 1000;
 
-// v4.22 (loi THAT nguoi dung bao cao kem log): 1 so may quet (kieu "chen thang ca chuoi" - khong
-// gia lap tung phim bam qua keydown nhu da so may quet HID khac) khien keyTimestamps o tren luon
-// RONG hoac thieu so voi do dai ma, nen bi coi nham la go tay (du quet rat nhanh/dung). Theo doi
-// THEM moc thoi gian qua su kien 'input' (luon no voi MOI cach thay doi gia tri, ke ca chen thang
-// 1 lan) lam tin hieu DU PHONG: neu toan bo chuoi xuat hien xong trong 1 khoang thoi gian cuc ngan
-// (tu lan 'input' DAU den lan 'input' CUOI, khong tinh thoi gian cho nguoi bam Enter sau do) thi
-// van coi la quet that, du keydown khong dem du.
-let firstInputAt = null;
+// Do bang su kien 'input' chu khong phai 'keydown': bo go tieng Viet/1 so may quet khong phat
+// keydown dung cho tung ky tu.
+let scanStartedAt = null;
 let lastInputAt = null;
+let previousValue = '';
+let keydownCount = 0;
+let autoSubmitTimer = null;
 
 let lastScanMethod = 'HID_SCANNER';
 let html5QrCode = null;
@@ -171,20 +170,32 @@ voucherInput.addEventListener('keydown', (e) => {
     handleScanSubmit();
     return;
   }
-  if (e.key.length === 1) {
-    keyTimestamps.push(Date.now());
-  }
+  keydownCount += 1;
 });
 
 voucherInput.addEventListener('input', () => {
   const now = Date.now();
-  if (voucherInput.value.length > 0) {
-    if (firstInputAt === null) firstInputAt = now;
-    lastInputAt = now;
-  } else {
-    firstInputAt = null;
-    lastInputAt = null;
+  clearTimeout(autoSubmitTimer);
+  if (lastInputAt !== null && now - lastInputAt > NEW_SCAN_GAP_MS) {
+    if (previousValue && voucherInput.value.startsWith(previousValue)) {
+      voucherInput.value = voucherInput.value.slice(previousValue.length);
+    }
+    scanStartedAt = null;
+    keydownCount = 1;
   }
+  previousValue = voucherInput.value;
+  if (!voucherInput.value) {
+    resetScanTiming();
+    return;
+  }
+  if (scanStartedAt === null) scanStartedAt = now;
+  lastInputAt = now;
+  autoSubmitTimer = setTimeout(() => {
+    const value = voucherInput.value.trim();
+    if (value.length >= AUTO_SUBMIT_MIN_LENGTH && msPerChar(value) <= AUTO_SUBMIT_MAX_MS_PER_CHAR) {
+      acceptScan(value);
+    }
+  }, AUTO_SUBMIT_IDLE_MS);
 });
 
 voucherInput.addEventListener('paste', (e) => {
@@ -199,54 +210,56 @@ voucherInput.addEventListener('drop', (e) => {
 
 cameraBtn.addEventListener('click', toggleCamera);
 
+function resetScanTiming() {
+  clearTimeout(autoSubmitTimer);
+  scanStartedAt = null;
+  lastInputAt = null;
+  previousValue = '';
+  keydownCount = 0;
+}
+
 function focusInput() {
   voucherInput.value = '';
-  keyTimestamps = [];
-  firstInputAt = null;
-  lastInputAt = null;
+  resetScanTiming();
   voucherInput.focus();
+}
+
+/** Toc do trung binh tu ky tu dau den ky tu cuoi - khong tinh thoi gian cho toi luc bam Enter. */
+function msPerChar(value) {
+  if (scanStartedAt === null) return Infinity;
+  return (lastInputAt - scanStartedAt) / Math.max(1, value.length - 1);
 }
 
 function handleScanSubmit() {
   const value = voucherInput.value.trim();
-  const timestamps = keyTimestamps;
-  const inputStartedAt = firstInputAt;
-  const inputEndedAt = lastInputAt;
-  keyTimestamps = [];
   if (!value) return;
 
-  if (!looksLikeGenuineScan(value, timestamps, inputStartedAt, inputEndedAt)) {
+  if (value.length < SCAN_MIN_LENGTH || msPerChar(value) > SCAN_MAX_MS_PER_CHAR) {
+    reportRejectedScan(value);
     rejectManualEntry();
     return;
   }
+  acceptScan(value);
+}
 
+function acceptScan(value) {
+  clearTimeout(autoSubmitTimer);
   hideManualBlockedHint();
   lastScanMethod = 'HID_SCANNER';
   runCheck(value);
 }
 
-/** Doan tin hieu quet that (nhanh, deu) khac voi go tay (cham, khong deu). */
-function looksLikeGenuineScan(value, timestamps, inputStartedAt, inputEndedAt) {
-  if (value.length < SCAN_MIN_LENGTH) return false;
-  return looksLikeGenuineScanByKeydown(value, timestamps) || looksLikeGenuineScanByInputTiming(value, inputStartedAt, inputEndedAt);
-}
-
-function looksLikeGenuineScanByKeydown(value, timestamps) {
-  if (timestamps.length < value.length) return false; // co ky tu khong qua keydown (vd dan)
-  if (timestamps.length <= 1) return true;
-  const elapsed = timestamps[timestamps.length - 1] - timestamps[0];
-  const maxAllowed = (timestamps.length - 1) * SCAN_MAX_MS_PER_CHAR;
-  return elapsed <= maxAllowed;
-}
-
-/** Du phong cho may quet khong gia lap keydown tung ky tu (xem ghi chu o khai bao firstInputAt
- * o tren) - do thoi gian tu ky tu DAU den ky tu CUOI xuat hien trong o (qua su kien 'input'),
- * KHONG tinh thoi gian nguoi dung cho roi moi bam Enter sau do. */
-function looksLikeGenuineScanByInputTiming(value, inputStartedAt, inputEndedAt) {
-  if (!inputStartedAt || !inputEndedAt) return false;
-  const elapsed = inputEndedAt - inputStartedAt;
-  const maxAllowed = Math.max(1, value.length - 1) * SCAN_MAX_MS_PER_CHAR;
-  return elapsed <= maxAllowed;
+/** Gui so lieu toc do ve log server de chan doan khi 1 may quet that bi tu choi nham. */
+function reportRejectedScan(value) {
+  const perChar = msPerChar(value);
+  apiFetch('/vouchers/scan-rejected', {
+    method: 'POST',
+    body: JSON.stringify({
+      length: value.length,
+      msPerChar: Number.isFinite(perChar) ? Math.round(perChar) : -1,
+      keydownCount,
+    }),
+  }).catch(() => {});
 }
 
 function rejectManualEntry() {
@@ -270,13 +283,12 @@ async function runCheck(voucherCode) {
       body: JSON.stringify({ voucherCode, scanMethod: lastScanMethod, connectionId: selectedConnectionId }),
     });
     addToBatchList(voucherCode, data);
-    focusInput();
   } catch (err) {
     showToast(err.message);
-    focusInput();
   } finally {
     voucherInput.disabled = false;
     cameraBtn.disabled = false;
+    focusInput();
   }
 }
 

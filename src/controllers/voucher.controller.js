@@ -2,6 +2,7 @@ const voucherService = require('../services/voucherService');
 const apiConnectionService = require('../services/apiConnectionService');
 const userVoucherSystemService = require('../services/userVoucherSystemService');
 const locationService = require('../services/locationService');
+const logger = require('../utils/logger');
 
 // Dot ra soat sau phat hien: cot Voucher_Code trong VOUCHER_SYNC/goi Core API deu dung
 // sql.NVarChar(24) (xem voucherService.js, apiConnectionService.js) - truoc day khong kiem tra
@@ -120,4 +121,20 @@ async function scanEligibility(req, res, next) {
   }
 }
 
-module.exports = { check, redeem, redeemBatch, systems, scanEligibility };
+/** Chi ghi so lieu toc do ra log server, de chan doan may quet that bi tu choi nham la go tay. */
+function scanRejected(req, res) {
+  const num = (v) => (Number.isFinite(Number(v)) ? Math.round(Number(v)) : -1);
+  logger.warn(
+    {
+      username: req.user.username,
+      length: num(req.body.length),
+      msPerChar: num(req.body.msPerChar),
+      keydownCount: num(req.body.keydownCount),
+      userAgent: req.get('user-agent'),
+    },
+    'SCAN_REJECTED'
+  );
+  res.json({ success: true });
+}
+
+module.exports = { check, redeem, redeemBatch, systems, scanEligibility, scanRejected };
