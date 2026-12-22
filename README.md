@@ -2540,7 +2540,19 @@ trong giai doan dau da sua lai dung thanh `v4.0`/`v4.1` trong danh sach duoi day
 commit/PR cu tren GitHub van con ghi so cu, chi sua lai o day va `package.json` cho dung quy
 uoc ve sau).
 
-Ban **moi nhat (v4.23)**: tiep noi v4.22 - may quet Zebra DS9308 cua 1 don vi van bi tu choi nham
+Ban **moi nhat (v4.24)**: sua dung nguyen nhan goc loi may quet Zebra DS9308 (v4.22/v4.23 chi noi
+nguong theo phong doan, chua trung). Da tai hien bang Playwright: may quet KHONG gui Enter nen app
+dung im, nhan vien quet lai lan 2 -> 2 ma va thoi gian cong don -> bao nham la go tay (v4.23 con co
+the gui 2 ma dinh lien):
+- `scan.js` tu nhan ma khi o nhap ngung thay doi 300ms, khong can Enter (chi ap dung khi du nhanh:
+  <= 60ms/ky tu va >= 8 ky tu). May quet co gui Enter van chay nhu cu.
+- Moi lan quet duoc tinh rieng: ngung qua 1 giay la lan quet moi, noi dung sot lai bi bo.
+- Sua loi cu: o nhap mat focus sau moi ma nen ma quet tiep theo khong vao.
+- Khi tu choi, gui so lieu toc do ve server (`SCAN_REJECTED` trong log PM2) de chan doan.
+- Luu y: nguong 150ms/ky tu khi co Enter (v4.23) long hon mo ta cu - nguoi go nhanh (~120ms/ky tu)
+  co the lot qua.
+
+Ban truoc do (v4.23): tiep noi v4.22 - may quet Zebra DS9308 cua 1 don vi van bi tu choi nham
 la go tay du da co fix v4.22 (chi xu ly truong hop THIEU keydown, khong xu ly truong hop may quet
 GO CHAM hon nguong cu). Nghi do thong so "Inter-Character Delay" (do tre giua ky tu) cua dong may
 Zebra bi cau hinh cao hon mac dinh - theo yeu cau nguoi dung, nang nguong toc do cho phep tu
@@ -2549,7 +2561,7 @@ Zebra bi cau hinh cao hon mac dinh - theo yeu cau nguoi dung, nang nguong toc do
 cau hinh do tre cao. Da test lai bang Playwright: may quet 100ms/ky tu (duoi nguong moi) duoc
 chap nhan, go tay 200ms/ky tu (tren nguong moi) van bi tu choi dung nhu mong doi.
 
-Ban truoc do (v4.22): sua loi THAT nguoi dung bao cao kem anh chup + log PM2 - 1 don vi dung
+Ban truoc do nua (v4.22): sua loi THAT nguoi dung bao cao kem anh chup + log PM2 - 1 don vi dung
 loai may quet "chen thang ca chuoi vao o nhap" (khong gia lap tung phim bam qua `keydown` nhu da
 so may quet HID khac) khien `scan.js` dem thieu so lan go phim (`keyTimestamps` rong hoac thieu so
 voi do dai ma) nen bi coi nham la **go tay** va bi tu choi ("Không nhận diện được thao tác quét"),
@@ -2603,8 +2615,8 @@ canh bao du phong (DB) cung that bai theo:
   `logScan()`) KHONG tu cat ngan chuoi truoc khi ghi, nen tung bi chinh loi "String or binary data
   would be truncated" lam mat luon ca canh bao - gio da them buoc tu cat (`cap()`) truoc moi lan
   ghi, dam bao canh bao khan cap khong bao gio bi mat lan thu 2.
-- Da khoi phuc thu cong 3 giao dich that bi mat (dung dung `transNum`/`transRef` that lay tu log
-  PM2) vao `VOUCHER_SYNC`.
+- **Dinh chinh (v4.24)**: 3 giao dich bi mat CHUA duoc khoi phuc vao `VOUCHER_SYNC` (ban truoc ghi
+  nham la da khoi phuc) - can chen thu cong theo `transNum`/`transRef` trong log PM2.
 - **Quan trong**: loi nay anh huong MOI cong ty CHUA duoc gan "Nhom dia diem" (khong chi 3 voucher
   da phat hien) - can ra soat them log PM2 tu luc deploy v4.18 (07/12) toi khi fix nay duoc trien
   khai de tim du cac giao dich bi mat tuong tu.
