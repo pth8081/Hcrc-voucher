@@ -59,7 +59,7 @@ body {
   z-index: 20;
 }
 .topbar-inner {
-  max-width: 1080px;
+  max-width: 1320px;
   margin: 0 auto;
   padding: 12px 24px;
   display: flex;
@@ -174,8 +174,9 @@ body {
   .nav-links { flex-wrap: nowrap; flex-direction: column; align-items: stretch; width: 100%; gap: 2px; flex: none; }
   .nav-link { padding: 11px 12px; }
 
-  /* Ca menu da la 1 dropdown roi (topbar-panel), nen dropdown "Quan tri" long ben trong khong
-     can toggle rieng nua - luon hien San, chi thut le nhe cho de phan biet nhom. */
+  /* Ca menu da la 1 dropdown roi (topbar-panel), nen cac nhom (Bao cao/Quan tri/Huong dan) ben
+     trong khong can toggle rieng nua - luon hien San, chi thut le nhe cho de phan biet nhom. */
+  .nav-dropdown-trigger { cursor: default; }
   .nav-dropdown-trigger svg:last-child { display: none; }
   .nav-dropdown-panel {
     display: flex !important;
@@ -290,6 +291,48 @@ button:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
 }
 .tab-btn:hover { color: var(--ink-900); }
 .tab-btn.active { color: var(--primary-dark); border-bottom-color: var(--primary); }
+
+.tab-count {
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--ink-100);
+  color: var(--ink-500);
+  font-size: 12px;
+}
+.tab-btn.active .tab-count { background: var(--primary-light); color: var(--primary-dark); }
+
+/* ===== Man hinh thu gon (v4.25): form 2 cot, dau the co nut "+ Them", phan trang ===== */
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; align-items: start; }
+.form-grid > * { min-width: 0; }
+.form-grid > .full { grid-column: 1 / -1; }
+.form-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.card-head h2 { margin: 0; }
+.card-head .btn-primary { flex: none; }
+@media (max-width: 640px) {
+  .form-grid { grid-template-columns: 1fr; }
+}
+
+.list-search { max-width: 380px; }
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.pager-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pager-controls button { min-width: 36px; padding: 7px 11px; font-size: 13px; }
+.pager-controls button.active { background: var(--primary-light); color: var(--primary-dark); border-color: var(--primary-light); }
+.pager-size { width: auto; margin: 0; padding: 7px 10px; font-size: 13px; }
+
+.collapsible { border-top: 1px solid var(--ink-100); padding-top: 14px; margin-top: 8px; }
+.collapsible > summary { cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--ink-700); }
+.collapsible[open] > summary { margin-bottom: 18px; }
 
 /* Man hinh hep (dien thoai): voi nhieu tab (vd "Quan tri doi tac" co 5 tab), ten tab bi bop
    chu xuong 2-3 dong trong gay rat roi - thay bang 1 dong cuon ngang (vuot thanh scroll, khong
@@ -502,7 +545,7 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: upp
 tbody tr:hover { background: var(--ink-100); }
 /* Bang rong (nhieu cot) chi cuon ngang trong pham vi cua no tren man hinh hep, khong keo
    lech ca trang (topbar/menu) sang ngang. */
-.table-wrap { overflow-x: auto; }
+.table-wrap { overflow-x: auto; scroll-margin-top: 80px; }
 .table-wrap table { min-width: 560px; }
 
 /* Man hinh hep (dien thoai): bang du lieu nhieu cot/chu dai (bao cao, nhat ky...) rat kho doc
@@ -655,6 +698,7 @@ tbody tr:hover { background: var(--ink-100); }
 .gap-8 { gap: 8px; }
 .gap-10 { gap: 10px; }
 .gap-14 { gap: 14px; }
+.mt-0 { margin-top: 0; }
 .mt-2 { margin-top: 2px; }
 .mt-4 { margin-top: 4px; }
 .mt-6 { margin-top: 6px; }

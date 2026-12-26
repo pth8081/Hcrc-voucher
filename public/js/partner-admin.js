@@ -168,12 +168,15 @@ async function loadAudit() {
           )
           .join('')
       : '<tr><td colspan="5" class="text-muted">Chưa có nhật ký nào</td></tr>';
+    auditPager.refresh({ reset: true });
   } catch (err) {
     showToast(err.message);
   }
 }
 
 let scanLoaded = false;
+const auditPager = createPager(document.getElementById('auditBody'), { pageSize: 15 });
+const scanPager = createPager(document.getElementById('scanBody'), { pageSize: 15 });
 async function loadScan() {
   const fromDate = document.getElementById('scanFromDate').value;
   const toDate = document.getElementById('scanToDate').value;
@@ -202,6 +205,7 @@ async function loadScan() {
           )
           .join('')
       : '<tr><td colspan="7" class="text-muted">Không có dữ liệu trong khoảng đã chọn</td></tr>';
+    scanPager.refresh({ reset: true });
   } catch (err) {
     showToast(err.message);
   }

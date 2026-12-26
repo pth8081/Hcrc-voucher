@@ -6,6 +6,8 @@ const toDateInput = document.getElementById('toDate');
 const summaryBody = document.getElementById('summaryBody');
 const detailBody = document.getElementById('detailBody');
 const exportBtn = document.getElementById('exportBtn');
+const tabs = createTabs(document.querySelector('.tabs'));
+const detailPager = createPager(detailBody);
 
 const today = new Date().toISOString().slice(0, 10);
 fromDateInput.value = today;
@@ -27,16 +29,25 @@ function buildQuery() {
 async function loadReport() {
   summaryBody.innerHTML = '<tr><td colspan="5" class="text-muted">Đang tải...</td></tr>';
   detailBody.innerHTML = '<tr><td colspan="11" class="text-muted">Đang tải...</td></tr>';
+  updateCounts(null, null);
   try {
     const data = await apiFetch(`/reports/daily?${buildQuery()}`);
     renderSummary(data.summary, data.unassignedLocation);
     renderDetails(data.details, data.unassignedLocation);
+    if (!data.unassignedLocation) updateCounts(data.summary.length, data.details.length);
   } catch (err) {
     showToast(err.message);
     const errHtml = `<td colspan="COLSPAN" class="text-danger">Lỗi tải dữ liệu: ${escapeHtml(err.message)}. Vui lòng thử lại.</td>`;
     summaryBody.innerHTML = `<tr>${errHtml.replace('COLSPAN', '5')}</tr>`;
     detailBody.innerHTML = `<tr>${errHtml.replace('COLSPAN', '11')}</tr>`;
   }
+}
+
+/** So dong canh ten tab + phan trang bang chi tiet, goi sau moi lan 2 bang duoc ve lai. */
+function updateCounts(summaryCount, detailCount) {
+  tabs.setCount('summary', summaryCount);
+  tabs.setCount('detail', detailCount);
+  detailPager.refresh({ reset: true });
 }
 
 function renderSummary(rows, unassignedLocation) {

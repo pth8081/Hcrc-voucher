@@ -10,6 +10,9 @@ const quickLookupInput = document.getElementById('quickLookupInput');
 const quickLookupBtn = document.getElementById('quickLookupBtn');
 const quickLookupResult = document.getElementById('quickLookupResult');
 
+const tabs = createTabs(document.querySelector('.tabs'));
+const reportPager = createPager(reportBody);
+
 // v3.84: mac dinh "hom nay -> hom nay" (dong bo voi 2 bao cao con lai) - truoc day de trong ca 2
 // o (mac dinh xem TOAN BO lich su) theo yeu cau nguoi dung. Van xoa trong duoc 2 o nay de xem lai
 // toan bo lich su nhu cu, chi doi GIA TRI MAC DINH luc vao trang.
@@ -19,6 +22,7 @@ toDateInput.value = today;
 
 document.getElementById('loadBtn').addEventListener('click', loadReport);
 exportBtn.addEventListener('click', exportExcel);
+document.querySelector('[data-tab="lookup"]').addEventListener('click', () => quickLookupInput.focus());
 quickLookupBtn.addEventListener('click', quickLookup);
 quickLookupInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') quickLookup(); });
 initReportFilters();
@@ -26,7 +30,7 @@ loadReport();
 
 /**
  * Tra cuu nhanh theo DUNG 1 ma voucher (v4.21, theo yeu cau nguoi dung) - rieng biet voi bang
- * loc day du ben duoi: khong rang buoc khoang ngay, tim trong TOAN BO lich su, tra ve 1 giao
+ * loc day du o tab "Danh sach": khong rang buoc khoang ngay, tim trong TOAN BO lich su, tra ve 1 giao
  * dich CU THE (Voucher_Code la khoa duy nhat) thay vi 1 danh sach.
  */
 async function quickLookup() {
@@ -108,8 +112,10 @@ function buildQuery() {
 async function loadReport() {
   try {
     reportBody.innerHTML = '<tr><td colspan="12" class="text-muted">Đang tải...</td></tr>';
+    reportPager.refresh({ reset: true });
     const data = await apiFetch(`/reports/used-vouchers?${buildQuery()}`);
     render(data.rows, data.unassignedLocation);
+    reportPager.refresh({ reset: true });
     if (data.truncated) {
       showToast(`Danh sách đang quá nhiều, chỉ hiện ${data.rows.length.toLocaleString('vi-VN')} dòng đầu. Thu hẹp khoảng ngày hoặc dùng "Xuất Excel" để xem đầy đủ.`);
     }

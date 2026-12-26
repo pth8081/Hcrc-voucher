@@ -14,6 +14,7 @@ async function load() {
     // src/content/guideContent.js) - KHONG phai du lieu nguoi dung/DB, an toan chen truc tiep
     // (khac voi moi noi dung khac trong app luon phai escapeHtml() truoc).
     guideBody.innerHTML = data.html;
+    renderGuideChapters(guideBody);
   } catch (err) {
     guideBody.innerHTML = `<p class="text-danger">${escapeHtmlGuide(err.message)}</p>`;
   }

@@ -42,6 +42,7 @@ const emptyFilterHint = document.getElementById('emptyFilterHint');
 const resultsBody = document.getElementById('resultsBody');
 const historyBody = document.getElementById('historyBody');
 
+const tabs = createTabs(document.querySelector('.tabs'));
 let pollTimer = null;
 let currentRunId = null;
 
@@ -333,6 +334,7 @@ async function loadHistory() {
 const HISTORY_STATUS_LABELS = { RUNNING: 'Đang chạy', DONE: 'Hoàn tất', FAILED: 'Lỗi' };
 
 function renderHistory(rows) {
+  tabs.setCount('history', rows.length);
   if (!rows.length) {
     historyBody.innerHTML = '<tr><td colspan="7" class="text-muted">Chưa có lần đối soát nào.</td></tr>';
     return;
@@ -358,6 +360,7 @@ function renderHistory(rows) {
 
 async function viewRun(runId) {
   currentRunId = runId;
+  tabs.show('new'); // ket qua hien o tab "Doi soat moi", ngay duoi form
   if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
   progressCard.classList.remove('hidden');
   emailSendRow.classList.add('hidden');

@@ -1,6 +1,26 @@
 /* Trang "Huong dan nghiep vu" / "Huong dan he thong" - noi dung van ban dai, can khoang cach
    doc thoai mai hon cac man hinh CRUD/bang bieu con lai cua app. */
-.guide-container { max-width: 860px; }
+.guide-container { max-width: 1140px; }
+
+/* v4.25: muc luc ben trai, moi lan xem 1 chuong (xem guide-chapters.js). An chuong khac chi bang
+   @media screen de "Xuat PDF" (in) van ra du moi chuong. */
+.guide-layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 32px; align-items: start; scroll-margin-top: 80px; }
+.guide-toc { display: flex; flex-direction: column; gap: 2px; }
+.guide-toc button { background: none; color: var(--ink-700); text-align: left; font-size: 13.5px; font-weight: 500; padding: 8px 12px; }
+.guide-toc button:hover { background: var(--ink-100); }
+.guide-toc button.active { background: var(--primary-light); color: var(--primary-dark); font-weight: 700; }
+@media screen {
+  .guide-chapter-off { display: none; }
+  #guideBody .guide-chapter > h2:first-child { margin-top: 0; padding-top: 0; border-top: none; }
+  #guideBody .guide-figure img.guide-screenshot:not(.zoomed) { width: auto; max-width: 100%; max-height: 250px; }
+  #guideBody .guide-figure img.guide-screenshot { cursor: zoom-in; }
+  #guideBody .guide-figure img.guide-screenshot.zoomed { max-width: 100%; width: auto; cursor: zoom-out; }
+}
+@media screen and (max-width: 760px) {
+  .guide-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .guide-toc { flex-direction: row; overflow-x: auto; scrollbar-width: none; }
+  .guide-toc button { flex: none; white-space: nowrap; }
+}
 .guide-card h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
 .guide-head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .guide-head-row h1 { margin-top: 0; }
@@ -12,7 +32,7 @@
   padding-top: 20px;
   border-top: 1px solid var(--ink-100);
 }
-#guideBody h2:first-child { margin-top: 12px; padding-top: 0; border-top: none; }
+#guideBody .guide-chapter:first-child > h2:first-child { margin-top: 12px; padding-top: 0; border-top: none; }
 #guideBody h3 { font-size: 14.5px; margin-top: 18px; }
 #guideBody p { line-height: 1.6; color: var(--ink-700); margin: 10px 0; }
 #guideBody ul, #guideBody ol { line-height: 1.6; color: var(--ink-700); margin: 10px 0; padding-left: 22px; }
@@ -74,6 +94,7 @@
     padding: 0;
   }
   .guide-head-row { display: block; }
+  .guide-layout { display: block; }
   #guideBody h2 { break-after: avoid; page-break-after: avoid; }
   #guideBody h3 { break-after: avoid; page-break-after: avoid; }
   #guideBody .guide-figure,

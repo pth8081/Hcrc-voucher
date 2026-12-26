@@ -24,98 +24,12 @@
     </div>
 
     <div id="schedulesCard">
-      <div class="card">
-        <h2 id="formTitle">Tạo lịch gửi email mới</h2>
-        <p class="hint mb-10">
-          Hệ thống tự gửi file Excel báo cáo qua email theo đúng lịch bên dưới. Dữ liệu gửi đi
-          LUÔN đúng phạm vi bạn được phép xem tại thời điểm gửi (không rộng hơn những gì bạn tự
-          xem được trên màn hình báo cáo) - không cần/không nên chia sẻ tài khoản chỉ để lấy báo cáo.
-        </p>
-        <form id="scheduleForm">
-          <label>Tên lịch *</label>
-          <input id="f_name" required placeholder="vd: Báo cáo doanh thu cuối ngày" />
-
-          <label>Báo cáo *</label>
-          <select id="f_reportType" required></select>
-
-          <label>Khoảng ngày lấy dữ liệu *</label>
-          <select id="f_dateRangeMode" required>
-            <option value="YESTERDAY">Hôm qua</option>
-            <option value="TODAY">Hôm nay (tính đến giờ gửi)</option>
-            <option value="LAST_7_DAYS">7 ngày gần nhất</option>
-            <option value="LAST_30_DAYS">30 ngày gần nhất</option>
-            <option value="THIS_MONTH">Tháng này (từ đầu tháng)</option>
-            <option value="LAST_MONTH">Tháng trước</option>
-            <option value="THIS_YEAR">Năm này (từ đầu năm)</option>
-            <option value="LAST_YEAR">Năm trước</option>
-            <option value="CUSTOM">Tự chọn khoảng ngày...</option>
-          </select>
-
-          <div id="customDateRangeField" class="summary-filters hidden">
-            <div class="field">
-              <label>Từ ngày *</label>
-              <input id="f_customFromDate" type="date" />
-            </div>
-            <div class="field">
-              <label>Đến ngày *</label>
-              <input id="f_customToDate" type="date" />
-            </div>
-          </div>
-
-          <label>Công ty (tùy chọn)</label>
-          <select id="f_companyId"><option value="">-- Tất cả công ty bạn được xem --</option></select>
-
-          <label>Điểm thu hồi (tùy chọn)</label>
-          <p class="hint mb-6">Chọn 1 công ty ở trên để lọc lại danh sách điểm bên dưới. Tích 1 hoặc nhiều điểm để CHỈ gửi đúng các điểm đó - không tích gì = gửi TẤT CẢ điểm bạn được xem (hoặc tất cả điểm của công ty đã chọn).</p>
-          <div id="f_redemptionUnitIds" class="voucher-system-checkboxes"></div>
-
-          <label>Hệ thống voucher * (chọn ít nhất 1)</label>
-          <p class="hint mb-6">Chỉ chọn được trong số hệ thống bạn đang được phép xem - lịch sẽ luôn tự giới hạn lại đúng quyền hiện tại khi gửi.</p>
-          <div id="f_connectionIds" class="voucher-system-checkboxes"></div>
-
-          <label>Email người nhận *</label>
-          <p class="hint mb-6">Tích chọn nhanh những tài khoản ĐÃ CÓ sẵn email (gán lúc tạo tài khoản) - hoặc gõ tay thêm email khác ở ô bên dưới nếu người nhận không có tài khoản trong hệ thống.</p>
-          <div id="recipientPicker" class="unit-multiselect mb-10">
-            <button type="button" class="unit-multiselect-toggle">Chọn từ danh sách tài khoản có email</button>
-            <div class="unit-multiselect-panel"></div>
-          </div>
-          <input id="f_recipients" required placeholder="cách nhau bởi dấu phẩy, vd: a@hcrc.vn, b@fuji.vn" />
-
-          <label>Tần suất gửi *</label>
-          <select id="f_frequency" required>
-            <option value="DAILY">Hàng ngày</option>
-            <option value="WEEKLY">Hàng tuần</option>
-            <option value="MONTHLY">Hàng tháng</option>
-          </select>
-
-          <div id="weekDayField" class="hidden">
-            <label>Vào thứ *</label>
-            <select id="f_weekDay">
-              <option value="1">Thứ Hai</option>
-              <option value="2">Thứ Ba</option>
-              <option value="3">Thứ Tư</option>
-              <option value="4">Thứ Năm</option>
-              <option value="5">Thứ Sáu</option>
-              <option value="6">Thứ Bảy</option>
-              <option value="0">Chủ Nhật</option>
-            </select>
-          </div>
-
-          <div id="monthDayField" class="hidden">
-            <label>Vào ngày (trong tháng) *</label>
-            <input id="f_monthDay" type="number" min="1" max="31" placeholder="1-31" />
-            <p class="hint mb-6">Tháng nào không đủ số ngày này (vd chọn 31 nhưng tháng chỉ có 30 ngày) sẽ tự bỏ qua tháng đó.</p>
-          </div>
-
-          <label>Giờ gửi *</label>
-          <input id="f_sendTime" type="time" required value="08:00" />
-
-          <button class="btn-primary btn-block mt-10" type="submit" id="submitBtn">Tạo lịch</button>
-          <button class="btn-secondary btn-block hidden" type="button" id="cancelEditBtn">Hủy sửa</button>
-        </form>
+      <div class="tabs">
+        <button type="button" class="tab-btn active" data-tab="list">Danh sách lịch gửi</button>
+        <button type="button" class="tab-btn" data-tab="form"><span id="formTabLabel">Tạo lịch mới</span></button>
       </div>
 
-      <div class="card">
+      <div class="card" data-panel="list">
         <h2>Danh sách lịch gửi</h2>
         <p class="hint mb-10" id="listScopeHint">Bạn chỉ thấy lịch do chính tài khoản này tạo (quản trị đầy đủ thấy toàn bộ).</p>
         <div class="table-wrap table-responsive">
@@ -127,6 +41,107 @@
           </table>
         </div>
       </div>
+
+      <div class="card" data-panel="form">
+        <h2 id="formTitle">Tạo lịch gửi email mới</h2>
+        <p class="hint mb-10">
+          Hệ thống tự gửi file Excel báo cáo qua email theo đúng lịch bên dưới. Dữ liệu gửi đi
+          LUÔN đúng phạm vi bạn được phép xem tại thời điểm gửi (không rộng hơn những gì bạn tự
+          xem được trên màn hình báo cáo) - không cần/không nên chia sẻ tài khoản chỉ để lấy báo cáo.
+        </p>
+        <form id="scheduleForm">
+          <div class="form-grid">
+            <div>
+              <label>Tên lịch *</label>
+              <input id="f_name" required placeholder="vd: Báo cáo doanh thu cuối ngày" />
+            </div>
+            <div>
+              <label>Báo cáo *</label>
+              <select id="f_reportType" required></select>
+            </div>
+            <div>
+              <label>Khoảng ngày lấy dữ liệu *</label>
+              <select id="f_dateRangeMode" required>
+                <option value="YESTERDAY">Hôm qua</option>
+                <option value="TODAY">Hôm nay (tính đến giờ gửi)</option>
+                <option value="LAST_7_DAYS">7 ngày gần nhất</option>
+                <option value="LAST_30_DAYS">30 ngày gần nhất</option>
+                <option value="THIS_MONTH">Tháng này (từ đầu tháng)</option>
+                <option value="LAST_MONTH">Tháng trước</option>
+                <option value="THIS_YEAR">Năm này (từ đầu năm)</option>
+                <option value="LAST_YEAR">Năm trước</option>
+                <option value="CUSTOM">Tự chọn khoảng ngày...</option>
+              </select>
+            </div>
+            <div id="customDateRangeField" class="summary-filters full hidden">
+              <div class="field">
+                <label>Từ ngày *</label>
+                <input id="f_customFromDate" type="date" />
+              </div>
+              <div class="field">
+                <label>Đến ngày *</label>
+                <input id="f_customToDate" type="date" />
+              </div>
+            </div>
+            <div>
+              <label>Công ty (tùy chọn)</label>
+              <select id="f_companyId"><option value="">-- Tất cả công ty bạn được xem --</option></select>
+            </div>
+            <div>
+              <label>Điểm thu hồi (tùy chọn)</label>
+              <p class="hint mb-6">Chọn 1 công ty ở trên để lọc lại danh sách điểm bên dưới. Tích 1 hoặc nhiều điểm để CHỈ gửi đúng các điểm đó - không tích gì = gửi TẤT CẢ điểm bạn được xem (hoặc tất cả điểm của công ty đã chọn).</p>
+              <div id="f_redemptionUnitIds" class="voucher-system-checkboxes"></div>
+            </div>
+            <div>
+              <label>Hệ thống voucher * (chọn ít nhất 1)</label>
+              <p class="hint mb-6">Chỉ chọn được trong số hệ thống bạn đang được phép xem - lịch sẽ luôn tự giới hạn lại đúng quyền hiện tại khi gửi.</p>
+              <div id="f_connectionIds" class="voucher-system-checkboxes"></div>
+            </div>
+            <div>
+              <label>Email người nhận *</label>
+              <p class="hint mb-6">Tích chọn nhanh những tài khoản ĐÃ CÓ sẵn email (gán lúc tạo tài khoản) - hoặc gõ tay thêm email khác ở ô bên dưới nếu người nhận không có tài khoản trong hệ thống.</p>
+              <div id="recipientPicker" class="unit-multiselect mb-10">
+                <button type="button" class="unit-multiselect-toggle">Chọn từ danh sách tài khoản có email</button>
+                <div class="unit-multiselect-panel"></div>
+              </div>
+              <input id="f_recipients" required placeholder="cách nhau bởi dấu phẩy, vd: a@hcrc.vn, b@fuji.vn" />
+            </div>
+            <div>
+              <label>Tần suất gửi *</label>
+              <select id="f_frequency" required>
+                <option value="DAILY">Hàng ngày</option>
+                <option value="WEEKLY">Hàng tuần</option>
+                <option value="MONTHLY">Hàng tháng</option>
+              </select>
+            </div>
+            <div id="weekDayField" class="hidden">
+              <label>Vào thứ *</label>
+              <select id="f_weekDay">
+                <option value="1">Thứ Hai</option>
+                <option value="2">Thứ Ba</option>
+                <option value="3">Thứ Tư</option>
+                <option value="4">Thứ Năm</option>
+                <option value="5">Thứ Sáu</option>
+                <option value="6">Thứ Bảy</option>
+                <option value="0">Chủ Nhật</option>
+              </select>
+            </div>
+            <div id="monthDayField" class="hidden">
+              <label>Vào ngày (trong tháng) *</label>
+              <input id="f_monthDay" type="number" min="1" max="31" placeholder="1-31" />
+              <p class="hint mb-6">Tháng nào không đủ số ngày này (vd chọn 31 nhưng tháng chỉ có 30 ngày) sẽ tự bỏ qua tháng đó.</p>
+            </div>
+            <div>
+              <label>Giờ gửi *</label>
+              <input id="f_sendTime" type="time" required value="08:00" />
+            </div>
+          </div>
+          <div class="form-actions">
+            <button class="btn-primary" type="submit" id="submitBtn">Tạo lịch</button>
+            <button class="btn-secondary" type="button" id="cancelEditBtn">Hủy</button>
+          </div>
+        </form>
+      </div>
     </div>
   </div>
 
@@ -135,6 +150,7 @@
   <script src="/js/vendor/simplewebauthn-browser.umd.min.js"></script>
   <script src="/js/webauthn.js"></script>
   <script src="/js/layout.js"></script>
+  <script src="/js/compact.js"></script>
   <script src="/js/email-schedules.js"></script>
 </body>
 </html>

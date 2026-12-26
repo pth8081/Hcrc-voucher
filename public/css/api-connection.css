@@ -2,6 +2,10 @@
 /* Man hinh hep: 2 cot canh nhau lam select/input bi bop qua nho, chu bi cat cut (VD "Vi tri ma
    voucher" - cac lua chon co ten dai nhu "Trong duong dan (path) - dung {code}") - xep doc
    thanh 1 cot cho du cho hien day du. */
+.grid3 { display: grid; grid-template-columns: 1fr 1.4fr .8fr; gap: 0 16px; }
+@media (max-width: 720px) {
+  .grid3 { grid-template-columns: 1fr; }
+}
 @media (max-width: 560px) {
   .grid2 { grid-template-columns: 1fr; }
 }
