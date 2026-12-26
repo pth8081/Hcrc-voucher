@@ -25,66 +25,17 @@
     <div id="unitsCard">
     <div class="tabs">
       <button type="button" class="tab-btn active" data-tab="companies">Công ty</button>
+      <button type="button" class="tab-btn" data-tab="locations">Địa điểm</button>
       <button type="button" class="tab-btn" data-tab="units">Điểm tiêu</button>
       <button type="button" class="tab-btn" data-tab="access">Nhóm quyền xem báo cáo</button>
     </div>
 
-    <div id="tabCompanies" class="tab-panel">
-    <div class="card">
-      <h2 id="companyFormTitle">Thêm công ty</h2>
-      <p class="hint mb-10">1 công ty có thể gắn nhiều điểm tiêu (vd chuỗi nhiều chi nhánh) - khai báo công ty trước, rồi chọn ở form "Thêm điểm tiêu" bên dưới.</p>
-      <form id="companyForm">
-        <label>Mã công ty *</label>
-        <input id="companyCode" required />
-        <label>Tên công ty *</label>
-        <input id="companyName" required />
-        <label>Thuộc đối tác (tùy chọn)</label>
-        <select id="companyPartnerConnection">
-          <option value="">-- Công ty của HCRC (không gán đối tác) --</option>
-        </select>
-        <p class="hint mb-6">Chọn 1 đối tác để công ty này tự hiện ra trong màn hình "Quản trị đối tác" của họ, gán sẵn cho họ dùng ngay - không cần họ tự tạo lại.</p>
-        <label>Loại công ty *</label>
-        <select id="companyType">
-          <option value="REDEMPTION">Công ty thu hồi</option>
-          <option value="PARTNER">Công ty đối tác</option>
-        </select>
-        <p class="hint mb-6">
-          <strong>Công ty thu hồi</strong>: có thể tạo điểm tiêu, tài khoản gắn vào dùng được chức
-          năng thu hồi voucher (mặc định). <strong>Công ty đối tác</strong>: chỉ lưu thông tin công
-          ty - KHÔNG có điểm tiêu, tài khoản gắn vào KHÔNG dùng được chức năng thu hồi. Chuyển 1
-          công ty đang có điểm tiêu/tài khoản sang "Công ty đối tác" sẽ tự gỡ hết điểm tiêu và tắt
-          chức năng thu hồi của các tài khoản đó (có hỏi xác nhận trước).
-        </p>
-        <label>Nhóm địa điểm (đồng bộ DSmart - tùy chọn)</label>
-        <select id="companyLocationsGroup">
-          <option value="">-- Không đồng bộ --</option>
-        </select>
-        <p class="hint mb-6">
-          Chỉ cần gán nếu công ty này cần đồng bộ dữ liệu thu hồi sang hệ thống trung gian cũ của
-          DSmart (cột <code>Locations_Group</code>/<code>Location_GroupName</code> trên
-          <code>VOUCHER_SYNC</code>) - để trống nếu không áp dụng.
-        </p>
-        <label>Người liên hệ</label>
-        <input id="companyContactName" />
-        <label>Số điện thoại</label>
-        <input id="companyContactPhone" />
-        <label>Email</label>
-        <input id="companyContactEmail" />
-        <label>Địa chỉ</label>
-        <input id="companyAddress" />
-        <label>Mã số thuế</label>
-        <input id="companyTaxCode" />
-        <label>Số tài khoản ngân hàng</label>
-        <input id="companyBankAccount" />
-        <label>Tên ngân hàng</label>
-        <input id="companyBankName" />
-        <button class="btn-primary btn-block" type="submit" id="companySubmitBtn">Lưu công ty</button>
-        <button class="btn-secondary btn-block hidden" type="button" id="companyCancelBtn">Hủy sửa</button>
-      </form>
-    </div>
-
-    <div class="card">
-      <h2>Danh sách công ty</h2>
+    <div data-panel="companies">
+    <div class="card" id="companyListCard">
+      <div class="card-head">
+        <h2>Danh sách công ty</h2>
+        <button type="button" class="btn-primary" id="addCompanyBtn">+ Thêm công ty</button>
+      </div>
       <div class="table-wrap table-responsive">
       <table>
         <thead>
@@ -94,25 +45,95 @@
       </table>
       </div>
     </div>
-    </div>
 
-    <div id="tabUnits" class="tab-panel hidden">
-    <div class="card">
-      <h2>Thêm địa điểm mới</h2>
-      <p class="hint mb-10">
-        Dùng khi cửa hàng/điểm tiêu CHƯA TỪNG có trong danh sách "Địa điểm" bên dưới (vd mở chi
-        nhánh mới hoàn toàn). Sau khi lưu, địa điểm mới sẽ tự xuất hiện trong ô "Địa điểm" của
-        form "Thêm điểm tiêu" ngay bên dưới để gán vào công ty.
-      </p>
-      <form id="locationForm">
-        <label>Tên địa điểm *</label>
-        <input id="newLocationName" required />
-        <button class="btn-secondary btn-block" type="submit">Lưu địa điểm mới</button>
+    <div class="card hidden" id="companyFormCard">
+      <h2 id="companyFormTitle">Thêm công ty</h2>
+      <p class="hint mb-10">1 công ty có thể gắn nhiều điểm tiêu (vd chuỗi nhiều chi nhánh) - khai báo công ty trước, rồi chọn ở tab "Điểm tiêu".</p>
+      <form id="companyForm">
+        <div class="form-grid">
+          <div>
+            <label>Mã công ty *</label>
+            <input id="companyCode" required />
+          </div>
+          <div>
+            <label>Tên công ty *</label>
+            <input id="companyName" required />
+          </div>
+          <div>
+            <label>Thuộc đối tác (tùy chọn)</label>
+            <select id="companyPartnerConnection">
+              <option value="">-- Công ty của HCRC (không gán đối tác) --</option>
+            </select>
+            <p class="hint mb-6">Chọn 1 đối tác để công ty này tự hiện ra trong màn hình "Quản trị đối tác" của họ, gán sẵn cho họ dùng ngay - không cần họ tự tạo lại.</p>
+          </div>
+          <div>
+            <label>Loại công ty *</label>
+            <select id="companyType">
+              <option value="REDEMPTION">Công ty thu hồi</option>
+              <option value="PARTNER">Công ty đối tác</option>
+            </select>
+            <p class="hint mb-6">
+              <strong>Công ty thu hồi</strong>: có thể tạo điểm tiêu, tài khoản gắn vào dùng được chức
+              năng thu hồi voucher (mặc định). <strong>Công ty đối tác</strong>: chỉ lưu thông tin công
+              ty - KHÔNG có điểm tiêu, tài khoản gắn vào KHÔNG dùng được chức năng thu hồi. Chuyển 1
+              công ty đang có điểm tiêu/tài khoản sang "Công ty đối tác" sẽ tự gỡ hết điểm tiêu và tắt
+              chức năng thu hồi của các tài khoản đó (có hỏi xác nhận trước).
+            </p>
+          </div>
+          <div>
+            <label>Nhóm địa điểm (đồng bộ DSmart - tùy chọn)</label>
+            <select id="companyLocationsGroup">
+              <option value="">-- Không đồng bộ --</option>
+            </select>
+            <p class="hint mb-6">
+              Chỉ cần gán nếu công ty này cần đồng bộ dữ liệu thu hồi sang hệ thống trung gian cũ của
+              DSmart (cột <code>Locations_Group</code>/<code>Location_GroupName</code> trên
+              <code>VOUCHER_SYNC</code>) - để trống nếu không áp dụng.
+            </p>
+          </div>
+          <div>
+            <label>Người liên hệ</label>
+            <input id="companyContactName" />
+          </div>
+          <div>
+            <label>Số điện thoại</label>
+            <input id="companyContactPhone" />
+          </div>
+          <div>
+            <label>Email</label>
+            <input id="companyContactEmail" />
+          </div>
+          <div>
+            <label>Địa chỉ</label>
+            <input id="companyAddress" />
+          </div>
+          <div>
+            <label>Mã số thuế</label>
+            <input id="companyTaxCode" />
+          </div>
+          <div>
+            <label>Số tài khoản ngân hàng</label>
+            <input id="companyBankAccount" />
+          </div>
+          <div>
+            <label>Tên ngân hàng</label>
+            <input id="companyBankName" />
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn-primary" type="submit" id="companySubmitBtn">Lưu công ty</button>
+          <button class="btn-secondary" type="button" id="companyCancelBtn">Hủy</button>
+        </div>
       </form>
     </div>
+    </div>
 
-    <div class="card">
-      <h2>Danh sách địa điểm</h2>
+    <div data-panel="locations">
+    <div class="card" id="locationListCard">
+      <div class="card-head">
+        <h2>Danh sách địa điểm</h2>
+        <button type="button" class="btn-primary" id="addLocationBtn">+ Thêm địa điểm</button>
+      </div>
       <p class="hint mb-10">Bấm "Sửa" để đổi lại tên 1 địa điểm (vd gõ sai chính tả lúc tạo).</p>
       <div class="table-wrap table-responsive">
       <table>
@@ -122,42 +143,30 @@
       </div>
     </div>
 
-    <div class="card">
-      <h2 id="unitFormTitle">Thêm điểm tiêu</h2>
-      <form id="unitForm">
-        <label>Công ty *</label>
-        <select id="companyId" required></select>
-        <label>Địa điểm (Locations_Detail) *</label>
-        <select id="locationDetailId" required></select>
-        <label>Mã điểm (PartnerCode) *</label>
-        <p class="hint mb-6">Tự gõ mã theo quy ước riêng của bạn (không giới hạn số/chữ) - không còn tự động điền sẵn.</p>
-        <input id="partnerCode" required />
-        <label>Tên điểm tiêu (PartnerName) *</label>
-        <input id="partnerName" required />
-        <label>Người liên hệ</label>
-        <input id="contactName" />
-        <label>Số điện thoại</label>
-        <input id="contactPhone" />
-        <label>Email</label>
-        <input id="contactEmail" />
-        <label>Địa chỉ</label>
-        <input id="address" />
-        <label>Mã số thuế</label>
-        <input id="taxCode" />
-        <label>Số tài khoản ngân hàng</label>
-        <input id="bankAccount" />
-        <label>Tên ngân hàng</label>
-        <input id="bankName" />
-        <label>Hạn mức thu hồi/ngày (tùy chọn)</label>
-        <p class="hint mb-6">Chỉ để ghi chú/tham khảo - hệ thống CHƯA tự động chặn khi vượt hạn mức này lúc thu hồi.</p>
-        <input id="dailyLimitAmount" type="number" min="0" step="1000" />
-        <button class="btn-primary btn-block" type="submit" id="unitSubmitBtn">Lưu điểm tiêu</button>
-        <button class="btn-secondary btn-block hidden" type="button" id="unitCancelBtn">Hủy sửa</button>
+    <div class="card hidden" id="locationFormCard">
+      <h2>Thêm địa điểm mới</h2>
+      <p class="hint mb-10">
+        Dùng khi cửa hàng/điểm tiêu CHƯA TỪNG có trong danh sách "Địa điểm" (vd mở chi nhánh mới
+        hoàn toàn). Sau khi lưu, địa điểm mới sẽ được chọn sẵn khi bạn bấm "+ Thêm điểm tiêu" ở
+        tab "Điểm tiêu" để gán vào công ty.
+      </p>
+      <form id="locationForm">
+        <label>Tên địa điểm *</label>
+        <input id="newLocationName" required />
+        <div class="form-actions">
+          <button class="btn-primary" type="submit" id="locationSubmitBtn">Lưu địa điểm mới</button>
+          <button class="btn-secondary" type="button" id="locationCancelBtn">Hủy</button>
+        </div>
       </form>
     </div>
+    </div>
 
-    <div class="card">
-      <h2>Danh sách điểm tiêu</h2>
+    <div data-panel="units">
+    <div class="card" id="unitListCard">
+      <div class="card-head">
+        <h2>Danh sách điểm tiêu</h2>
+        <button type="button" class="btn-primary" id="addUnitBtn">+ Thêm điểm tiêu</button>
+      </div>
       <div class="table-wrap table-responsive">
       <table>
         <thead>
@@ -169,16 +178,93 @@
       </table>
       </div>
     </div>
+
+    <div class="card hidden" id="unitFormCard">
+      <h2 id="unitFormTitle">Thêm điểm tiêu</h2>
+      <form id="unitForm">
+        <div class="form-grid">
+          <div>
+            <label>Công ty *</label>
+            <select id="companyId" required></select>
+          </div>
+          <div>
+            <label>Địa điểm (Locations_Detail) *</label>
+            <select id="locationDetailId" required></select>
+          </div>
+          <div>
+            <label>Mã điểm (PartnerCode) *</label>
+            <p class="hint mb-6">Tự gõ mã theo quy ước riêng của bạn (không giới hạn số/chữ) - không còn tự động điền sẵn.</p>
+            <input id="partnerCode" required />
+          </div>
+          <div>
+            <label>Tên điểm tiêu (PartnerName) *</label>
+            <input id="partnerName" required />
+          </div>
+          <div>
+            <label>Người liên hệ</label>
+            <input id="contactName" />
+          </div>
+          <div>
+            <label>Số điện thoại</label>
+            <input id="contactPhone" />
+          </div>
+          <div>
+            <label>Email</label>
+            <input id="contactEmail" />
+          </div>
+          <div>
+            <label>Địa chỉ</label>
+            <input id="address" />
+          </div>
+          <div>
+            <label>Mã số thuế</label>
+            <input id="taxCode" />
+          </div>
+          <div>
+            <label>Số tài khoản ngân hàng</label>
+            <input id="bankAccount" />
+          </div>
+          <div>
+            <label>Tên ngân hàng</label>
+            <input id="bankName" />
+          </div>
+          <div>
+            <label>Hạn mức thu hồi/ngày (tùy chọn)</label>
+            <p class="hint mb-6">Chỉ để ghi chú/tham khảo - hệ thống CHƯA tự động chặn khi vượt hạn mức này lúc thu hồi.</p>
+            <input id="dailyLimitAmount" type="number" min="0" step="1000" />
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn-primary" type="submit" id="unitSubmitBtn">Lưu điểm tiêu</button>
+          <button class="btn-secondary" type="button" id="unitCancelBtn">Hủy</button>
+        </div>
+      </form>
+    </div>
     </div>
 
-    <div id="tabAccess" class="tab-panel hidden">
-    <div class="card">
-      <h2 id="accessGroupFormTitle">Thêm nhóm quyền xem báo cáo</h2>
+    <div data-panel="access">
+    <div class="card" id="accessGroupListCard">
+      <div class="card-head">
+        <h2>Danh sách nhóm quyền</h2>
+        <button type="button" class="btn-primary" id="addAccessGroupBtn">+ Thêm nhóm quyền</button>
+      </div>
       <p class="hint mb-10">
         Mặc định mỗi tài khoản CHỈ xem được doanh thu/báo cáo của đúng công ty gắn với địa điểm
         của mình. Tạo nhóm ở đây để cấp thêm quyền xem CHÉO sang công ty khác, hoặc xem TOÀN BỘ -
         rồi gán tài khoản vào nhóm ở màn hình "Tài khoản".
       </p>
+      <div class="table-wrap table-responsive">
+      <table>
+        <thead>
+          <tr><th>Tên nhóm</th><th>Phạm vi</th><th>Công ty được xem thêm</th><th>Hành động</th></tr>
+        </thead>
+        <tbody id="accessGroupsBody"><tr><td colspan="4" class="text-muted">Đang tải...</td></tr></tbody>
+      </table>
+      </div>
+    </div>
+
+    <div class="card hidden" id="accessGroupFormCard">
+      <h2 id="accessGroupFormTitle">Thêm nhóm quyền xem báo cáo</h2>
       <form id="accessGroupForm">
         <label>Tên nhóm *</label>
         <input id="groupName" required />
@@ -191,21 +277,11 @@
           <label>Công ty được xem thêm (ngoài công ty của chính tài khoản)</label>
           <div id="groupCompaniesList" class="hint">Đang tải danh sách công ty...</div>
         </div>
-        <button class="btn-primary btn-block mt-10" type="submit" id="accessGroupSubmitBtn">Lưu nhóm quyền</button>
-        <button class="btn-secondary btn-block hidden" type="button" id="accessGroupCancelBtn">Hủy sửa</button>
+        <div class="form-actions">
+          <button class="btn-primary" type="submit" id="accessGroupSubmitBtn">Lưu nhóm quyền</button>
+          <button class="btn-secondary" type="button" id="accessGroupCancelBtn">Hủy</button>
+        </div>
       </form>
-    </div>
-
-    <div class="card">
-      <h2>Danh sách nhóm quyền</h2>
-      <div class="table-wrap table-responsive">
-      <table>
-        <thead>
-          <tr><th>Tên nhóm</th><th>Phạm vi</th><th>Công ty được xem thêm</th><th>Hành động</th></tr>
-        </thead>
-        <tbody id="accessGroupsBody"><tr><td colspan="4" class="text-muted">Đang tải...</td></tr></tbody>
-      </table>
-      </div>
     </div>
     </div>
     </div>
@@ -216,6 +292,7 @@
   <script src="/js/vendor/simplewebauthn-browser.umd.min.js"></script>
   <script src="/js/webauthn.js"></script>
   <script src="/js/layout.js"></script>
+  <script src="/js/compact.js"></script>
   <script src="/js/units.js"></script>
 </body>
 </html>

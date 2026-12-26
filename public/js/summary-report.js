@@ -17,6 +17,42 @@ exportBtn.addEventListener('click', exportExcel);
 initReportFilters();
 loadReport();
 
+// v4.25: mac dinh chi hien dong Cong ty + Diem tieu, bam vao dong (hoac mui ten) de mo giao dich
+// ben trong. Chi an/hien tren man hinh - Xuat Excel van du toan bo giao dich.
+document.getElementById('expandAllBtn').addEventListener('click', () => toggleAll(true));
+document.getElementById('collapseAllBtn').addEventListener('click', () => toggleAll(false));
+reportBody.addEventListener('click', (e) => {
+  const row = e.target.closest('tr[data-node]');
+  if (!row || window.getSelection().toString()) return; // dang boi den de copy so lieu
+  setOpen(row, !row.classList.contains('is-open'));
+  applyVisibility();
+});
+
+function setOpen(row, open) {
+  row.classList.toggle('is-open', open);
+  row.querySelector('.row-toggle').setAttribute('aria-expanded', String(open));
+}
+/** Mo tat ca = mo den tung giao dich; thu gon tat ca = ve mac dinh (con dong Cong ty + Diem tieu). */
+function toggleAll(open) {
+  reportBody.querySelectorAll('tr[data-node]').forEach((row) => setOpen(row, open || row.classList.contains('company-row')));
+  applyVisibility();
+}
+/** Dong con chi hien khi MOI dong cha deu dang mo. */
+function applyVisibility() {
+  let companyOpen = true;
+  let pointOpen = true;
+  Array.from(reportBody.rows).forEach((row) => {
+    if (row.classList.contains('company-row')) companyOpen = row.classList.contains('is-open');
+    else if (row.classList.contains('point-row')) {
+      pointOpen = row.classList.contains('is-open');
+      row.classList.toggle('hidden', !companyOpen);
+    } else if (row.classList.contains('detail-row')) row.classList.toggle('hidden', !(companyOpen && pointOpen));
+  });
+}
+function toggleCell(name, open) {
+  return `<button type="button" class="row-toggle" aria-expanded="${open}">${name}</button>`;
+}
+
 function buildQuery() {
   const params = new URLSearchParams();
   params.set('fromDate', fromDateInput.value);
@@ -51,8 +87,8 @@ function render(data) {
 
   data.companies.forEach((company) => {
     rowsHtml.push(`
-      <tr class="company-row">
-        <td data-label="Công ty">${escapeHtml(company.companyName)}</td>
+      <tr class="company-row is-open" data-node="company">
+        <td data-label="Công ty">${toggleCell(escapeHtml(company.companyName), true)}</td>
         <td></td><td></td><td></td><td></td><td></td><td></td>
         <td data-label="Số voucher">${company.count}</td>
         <td data-label="Mệnh giá">${fmtMoney(company.amount)}</td>
@@ -61,8 +97,8 @@ function render(data) {
 
     company.points.forEach((point) => {
       rowsHtml.push(`
-        <tr class="point-row">
-          <td data-label="Điểm tiêu">${escapeHtml(point.pointName)}</td>
+        <tr class="point-row" data-node="point">
+          <td data-label="Điểm tiêu">${toggleCell(escapeHtml(point.pointName), false)}</td>
           <td data-label="Địa điểm">${escapeHtml(point.locationName)}</td>
           <td></td><td></td><td></td><td></td><td></td>
           <td data-label="Số voucher">${point.count}</td>
@@ -98,6 +134,7 @@ function render(data) {
     </tr>`);
 
   reportBody.innerHTML = rowsHtml.join('');
+  applyVisibility();
 }
 
 /** Xuat Excel PHAI di qua fetch() kem header Authorization (xem used-vouchers.js#exportExcel). */

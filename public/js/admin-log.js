@@ -5,6 +5,8 @@ const notAdminNotice = document.getElementById('notAdminNotice');
 const logCard = document.getElementById('logCard');
 const auditBody = document.getElementById('auditBody');
 const scanBody = document.getElementById('scanBody');
+const auditPager = createPager(auditBody, { pageSize: 15 });
+const scanPager = createPager(scanBody, { pageSize: 15 });
 
 // L5: truoc day thieu nhieu ma hanh dong (cac controller khac da ghi log tu lau nhung chua bao
 // gio duoc them vao day) - Nhat ky quan tri hien thang ma tieng Anh vd "UPDATE_USER_LOCATION"
@@ -85,6 +87,7 @@ async function loadAudit() {
           )
           .join('')
       : '<tr><td colspan="5" class="text-muted">Chưa có nhật ký nào</td></tr>';
+    auditPager.refresh({ reset: true });
     return true;
   } catch (err) {
     notAdminNotice.classList.remove('hidden');
@@ -119,6 +122,7 @@ async function loadScan() {
           )
           .join('')
       : '<tr><td colspan="7" class="text-muted">Không có dữ liệu trong khoảng đã chọn</td></tr>';
+    scanPager.refresh({ reset: true });
   } catch (err) {
     showToast(err.message);
   }

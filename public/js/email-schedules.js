@@ -23,6 +23,8 @@ const FREQUENCY_LABEL = { DAILY: 'Hàng ngày', WEEKLY: 'Hàng tuần', MONTHLY:
 const WEEKDAY_LABEL = { 0: 'CN', 1: 'T2', 2: 'T3', 3: 'T4', 4: 'T5', 5: 'T6', 6: 'T7' };
 
 let editingId = null;
+const tabs = createTabs(document.querySelector('.tabs'));
+const formTabLabel = document.getElementById('formTabLabel');
 
 // v4.9 (theo yeu cau nguoi dung, tiep noi dieu tra v4.8): Quan tri doi tac GIO thay duoc TOAN
 // BO cau hinh lien quan toi DUNG he thong cua ho (khong rieng lich do chinh ho tao - xem
@@ -242,9 +244,9 @@ async function resetForm() {
   toggleCustomDateRangeField();
   formTitle.textContent = 'Tạo lịch gửi email mới';
   submitBtn.textContent = 'Tạo lịch';
-  cancelEditBtn.classList.add('hidden');
+  formTabLabel.textContent = 'Tạo lịch mới';
 }
-cancelEditBtn.addEventListener('click', resetForm);
+cancelEditBtn.addEventListener('click', () => { resetForm(); tabs.show('list'); });
 
 function scheduleLabel(s) {
   const timeLabel = `${String(s.sendHour).padStart(2, '0')}:${String(s.sendMinute).padStart(2, '0')}`;
@@ -272,8 +274,9 @@ async function loadList() {
 }
 
 function renderList(rows) {
+  tabs.setCount('list', rows.length);
   if (!rows.length) {
-    listBody.innerHTML = `<tr><td colspan="${SEES_OTHERS_SCHEDULES ? 6 : 5}" class="text-muted">Chưa có lịch nào - tạo mới ở form bên trên</td></tr>`;
+    listBody.innerHTML = `<tr><td colspan="${SEES_OTHERS_SCHEDULES ? 6 : 5}" class="text-muted">Chưa có lịch nào - tạo mới ở tab "Tạo lịch mới"</td></tr>`;
     return;
   }
   listBody.innerHTML = rows
@@ -329,8 +332,9 @@ async function startEdit(s) {
   toggleCustomDateRangeField();
   formTitle.textContent = `Sửa lịch "${s.name}"`;
   submitBtn.textContent = 'Lưu thay đổi';
-  cancelEditBtn.classList.remove('hidden');
-  scheduleForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  formTabLabel.textContent = 'Sửa lịch gửi';
+  tabs.show('form');
+  window.scrollTo({ top: 0 });
 }
 
 async function sendNow(id, name) {
@@ -362,6 +366,7 @@ async function removeSchedule(id, name) {
   try {
     await apiFetch(`/email-schedules/${encodeURIComponent(id)}`, { method: 'DELETE' });
     showToast(`Đã xóa "${name}"`);
+    if (String(editingId) === String(id)) resetForm();
     loadList();
   } catch (err) {
     showToast(err.message);
@@ -405,6 +410,7 @@ scheduleForm.addEventListener('submit', async (e) => {
       showToast('Đã tạo lịch gửi email');
     }
     resetForm();
+    tabs.show('list');
     loadList();
   } catch (err) {
     showToast(err.message);

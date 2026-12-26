@@ -5,6 +5,7 @@ let currentId = null; // null = dang tao ket noi moi
 let defaults = null;
 
 const el = (id) => document.getElementById(id);
+const tabs = createTabs(document.querySelector('.tabs'));
 const notAdminNotice = document.getElementById('notAdminNotice');
 const connectionCard = document.getElementById('connectionCard');
 
@@ -19,7 +20,7 @@ async function init() {
   el('addCheckMapRow').addEventListener('click', () => addMapRow('checkStatusMapRows'));
   el('addRedeemMapRow').addEventListener('click', () => addMapRow('redeemStatusMapRows'));
   el('f_customCaCertFile').addEventListener('change', handleCaCertFileUpload);
-  el('newBtn').addEventListener('click', () => resetForm());
+  el('newBtn').addEventListener('click', () => { resetForm(); tabs.show('info'); });
   el('resetBtn').addEventListener('click', () => resetForm());
   el('saveBtn').addEventListener('click', () => save(false));
   el('saveActivateBtn').addEventListener('click', () => save(true));
@@ -53,7 +54,7 @@ async function loadList() {
     const list = await apiFetch('/api-connections');
     const wrap = el('connList');
     if (!list.length) {
-      wrap.innerHTML = '<p class="text-muted">Chưa có kết nối nào, tạo mới bên dưới.</p>';
+      wrap.innerHTML = '<p class="text-muted">Chưa có kết nối nào, bấm "+ Tạo kết nối mới" để bắt đầu.</p>';
       return;
     }
     wrap.innerHTML = list
@@ -153,7 +154,8 @@ async function editConnection(id) {
     el('formTitle').textContent = `Sửa kết nối: ${conn.name}`;
     populateForm(conn);
     updateTestConnectionBanner();
-    window.scrollTo({ top: el('formTitle').offsetTop - 20, behavior: 'smooth' });
+    tabs.show('info');
+    window.scrollTo({ top: 0 });
   } catch (err) {
     showToast(err.message);
   }
@@ -167,7 +169,7 @@ function updateTestConnectionBanner() {
   const baseUrl = el('f_baseUrl').value.trim();
   const text = el('testConnectionBannerText');
   if (!name && !baseUrl) {
-    text.textContent = 'Chưa nhập Tên kết nối/Base URL ở trên - điền trước khi test.';
+    text.textContent = 'Chưa chọn kết nối nào để test - bấm "Sửa" 1 kết nối ở tab "Danh sách kết nối", hoặc điền Tên/Base URL ở tab "Thông tin & xác thực".';
   } else {
     text.textContent = `Đang test cho: "${name || '(chưa đặt tên)'}" — ${baseUrl || '(chưa có Base URL)'}`;
   }
@@ -184,6 +186,7 @@ function resetForm() {
   el('f_allowedCodePrefixes').value = '';
   updatePrefixFilterModeVisibility();
   el('f_customCaCert').value = '';
+  el('caCertDetails').open = false;
   el('f_customCaCertFile').value = '';
 
   // Dot ra soat sau phat hien: truoc day cac truong duoi day LUON bi ep ve gia tri trung tinh
@@ -247,6 +250,7 @@ function populateForm(conn) {
   el(conn.codePrefixFilterMode === 'INCLUDE' ? 'f_filterModeInclude' : 'f_filterModeExclude').checked = true;
   updatePrefixFilterModeVisibility();
   el('f_customCaCert').value = conn.customCaCert || '';
+  el('caCertDetails').open = Boolean(conn.customCaCert);
   el('f_customCaCertFile').value = '';
   el('f_authType').value = conn.authType || 'NONE';
   el('f_authToken_bearer').value = '';
@@ -443,10 +447,13 @@ async function save(activateAfter) {
     return;
   }
   if (!payload.name || !payload.baseUrl || !payload.checkPath || !payload.redeemPath) {
+    // Cac o bat buoc nam o 3 tab khac nhau - mo dung tab con thieu de nguoi dung thay ngay.
+    tabs.show(!payload.name || !payload.baseUrl ? 'info' : (!payload.checkPath ? 'check' : 'redeem'));
     showToast('Vui lòng nhập Tên, Base URL, Path kiểm tra và Path thu hồi');
     return;
   }
   if (payload.codePrefixFilterMode === 'INCLUDE' && !payload.allowedCodePrefixes) {
+    tabs.show('info');
     showToast('Đã chọn "Chỉ chấp nhận tiền tố" nhưng chưa nhập tiền tố nào - vui lòng nhập ít nhất 1 tiền tố được chấp nhận.');
     return;
   }
@@ -460,6 +467,7 @@ async function save(activateAfter) {
       id = created.id;
       currentId = id;
     }
+    el('formTitle').textContent = `Sửa kết nối: ${payload.name}`;
     if (activateAfter) {
       await apiFetch(`/api-connections/${id}/activate`, { method: 'POST' });
     }

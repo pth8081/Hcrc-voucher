@@ -86,6 +86,11 @@ tr.point-row td {
   color: var(--ink-700);
 }
 tr.point-row td:first-child { padding-left: 24px; }
+tr[data-node] { cursor: pointer; }
+/* Ten cong ty/diem tieu kiem nut mo/thu gon - giu nguyen kieu chu cua dong chua no. */
+.row-toggle { background: none; padding: 0; border-radius: 4px; font: inherit; color: inherit; text-align: inherit; }
+.row-toggle::before { content: '▸'; display: inline-block; width: 18px; }
+tr.is-open .row-toggle::before { content: '▾'; }
 tr.detail-row td:first-child { padding-left: 40px; }
 tr.detail-row .text-muted { font-size: 12.5px; }
 tr.grand-total-row td {
@@ -113,3 +118,6 @@ tr.grand-total-row td {
 .lookup-label { font-size: 12px; color: var(--muted); }
 .lookup-value { font-size: 15px; font-weight: 600; color: var(--ink-900); }
 @media (max-width: 720px) { .lookup-result-grid { grid-template-columns: 1fr; } }
+
+/* Lich gui email: danh sach o tick (diem thu hoi, he thong) xep hang ngang cho gon (v4.25) */
+.voucher-system-checkboxes { display: flex; flex-wrap: wrap; gap: 0 18px; max-height: 190px; overflow-y: auto; margin-bottom: 12px; }

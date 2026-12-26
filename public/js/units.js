@@ -1,15 +1,7 @@
 requireAuth();
 renderTopbar('units');
 
-document.querySelectorAll('.tab-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
-    document.getElementById('tabCompanies').classList.toggle('hidden', btn.dataset.tab !== 'companies');
-    document.getElementById('tabUnits').classList.toggle('hidden', btn.dataset.tab !== 'units');
-    document.getElementById('tabAccess').classList.toggle('hidden', btn.dataset.tab !== 'access');
-  });
-});
+const tabs = createTabs(document.querySelector('.tabs'));
 
 const notAdminNotice = document.getElementById('notAdminNotice');
 const unitsCard = document.getElementById('unitsCard');
@@ -28,13 +20,35 @@ const groupCompaniesList = document.getElementById('groupCompaniesList');
 
 const companyFormTitle = document.getElementById('companyFormTitle');
 const companySubmitBtn = document.getElementById('companySubmitBtn');
-const companyCancelBtn = document.getElementById('companyCancelBtn');
 const unitFormTitle = document.getElementById('unitFormTitle');
 const unitSubmitBtn = document.getElementById('unitSubmitBtn');
-const unitCancelBtn = document.getElementById('unitCancelBtn');
 const accessGroupFormTitle = document.getElementById('accessGroupFormTitle');
 const accessGroupSubmitBtn = document.getElementById('accessGroupSubmitBtn');
-const accessGroupCancelBtn = document.getElementById('accessGroupCancelBtn');
+
+const el = (id) => document.getElementById(id);
+
+// Danh sach dai hon 1 trang thi phan trang + co o tim nhanh (truoc day hien het nen tim duoc bang
+// Ctrl+F, chia trang ma khong co o tim se kho tim hon ban cu).
+const companiesPager = createPager(companiesBody, { pageSize: 15, search: 'Tìm công ty theo mã, tên, liên hệ...' });
+const locationsPager = createPager(el('locationsBody'), { pageSize: 15, search: 'Tìm địa điểm theo tên...' });
+const unitsPager = createPager(unitsBody, { pageSize: 15, search: 'Tìm điểm tiêu theo mã, tên, công ty...' });
+
+/** Moi tab chi hien 1 trong 2: danh sach HOAC form them/sua (truoc day ca 2 xep chong len nhau). */
+function showForm(name, isForm) {
+  el(`${name}FormCard`).classList.toggle('hidden', !isForm);
+  el(`${name}ListCard`).classList.toggle('hidden', isForm);
+  window.scrollTo({ top: 0 });
+}
+const NEW_ITEM_FORMS = {
+  company: ['addCompanyBtn', 'companyCancelBtn', () => resetCompanyForm()],
+  location: ['addLocationBtn', 'locationCancelBtn', () => locationForm.reset()],
+  unit: ['addUnitBtn', 'unitCancelBtn', () => resetUnitForm()],
+  accessGroup: ['addAccessGroupBtn', 'accessGroupCancelBtn', () => resetAccessGroupForm()],
+};
+Object.entries(NEW_ITEM_FORMS).forEach(([name, [addId, cancelId, reset]]) => {
+  el(addId).addEventListener('click', () => { reset(); showForm(name, true); });
+  el(cancelId).addEventListener('click', () => { reset(); showForm(name, false); });
+});
 
 let companiesCache = [];
 let locationsCache = [];
@@ -45,12 +59,14 @@ let locationsGroupCache = [];
 const companyPartnerConnectionSelect = document.getElementById('companyPartnerConnection');
 const companyLocationsGroupSelect = document.getElementById('companyLocationsGroup');
 // Dung chung 1 "mo hinh sua" cho ca 3 danh sach (Cong ty/Diem tieu/Nhom quyen): bam "Sua" tren 1
-// dong se DO LAI chinh form "Them..." o tren (gon hon rat nhieu so voi sua ngay tren dong bang,
+// dong se mo chinh form "Them..." (thay cho danh sach, xem showForm) (gon hon rat nhieu so voi sua ngay tren dong bang,
 // vi cac form nay co toi 9-10 truong) - giong het cach man "Ket noi API" lam, dung
 // editingXxxId !== null de biet dang o che do sua, PUT thay vi POST luc luu, "Huy sua" de quay
 // lai che do tao moi ma khong luu gi.
 let editingCompanyId = null;
 let editingUnitId = null;
+// Dia diem vua tao trong phien nay, chon san cho lan "Them diem tieu" ke tiep.
+let newLocationId = null;
 let editingAccessGroupId = null;
 
 (async function init() {
@@ -99,9 +115,12 @@ async function loadLocationsGroups() {
 
 async function loadLocations() {
   locationsCache = await apiFetch('/locations/details');
+  // Form "Diem tieu" o tab khac co the dang dien do - ve lai o chon khong duoc lam mat lua chon.
+  const selected = locationSelect.value;
   locationSelect.innerHTML = locationsCache
     .map((d) => `<option value="${d.id}">${escapeHtml(d.LocationName)} (${escapeHtml(d.LocationCode)})</option>`)
     .join('');
+  if (selected) locationSelect.value = selected;
   renderLocationsList();
 }
 
@@ -109,8 +128,14 @@ const locationsBody = document.getElementById('locationsBody');
 let editingLocationId = null;
 
 /** Danh sach "Dia diem" voi nut Sua tai cho (doi lai LocationName, vd go sai chinh ta luc tao
- * qua form "Them dia diem moi" ben tren) - khong co nut Sua nao o day truoc do. */
+ * qua nut "+ Them dia diem") - khong co nut Sua nao o day truoc do. */
 function renderLocationsList() {
+  drawLocationsList();
+  locationsPager.refresh();
+  tabs.setCount('locations', locationsCache.length);
+}
+
+function drawLocationsList() {
   if (!locationsBody) return;
   if (!locationsCache.length) {
     locationsBody.innerHTML = '<tr><td colspan="3" class="text-muted">Chưa có địa điểm nào</td></tr>';
@@ -191,10 +216,12 @@ locationForm.addEventListener('submit', async (e) => {
       });
       showToast(`Đã tạo địa điểm "${locationName}"`);
       locationForm.reset();
+      showForm('location', false);
+      // Chon san dia diem vua tao trong form "Them diem tieu" (tab ben canh), de admin khong phai
+      // tim lai trong danh sach dai - xem resetUnitForm().
+      newLocationId = result.id;
       await loadLocations();
-      // Chon san dia diem vua tao trong form "Them diem tieu" ben duoi, de admin khong phai
-      // tim lai trong danh sach dai - tiep tuc dien cac o con lai roi luu diem tieu ngay.
-      locationSelect.value = String(result.id);
+      if (!editingUnitId) locationSelect.value = String(result.id);
     } catch (err) {
       showToast(err.message);
     }
@@ -203,15 +230,19 @@ locationForm.addEventListener('submit', async (e) => {
 
 async function loadCompanies() {
   try {
+    const selected = companySelect.value; // giu lua chon dang do cua form "Diem tieu"
     companiesCache = await apiFetch('/companies');
     // "Cong ty doi tac" (CompanyType = 'PARTNER', xem sql/043) khong the gan Diem tieu - an khoi
-    // o chon "Cong ty" cua form "Them diem tieu" ben duoi (server cung tu chan neu co tinh gui
+    // o chon "Cong ty" cua form "Them diem tieu" (server cung tu chan neu co tinh gui
     // thang len, xem redemptionUnitService.js#assertCompanyAllowsUnits).
     const redemptionCompanies = companiesCache.filter((c) => c.CompanyType !== 'PARTNER');
     companySelect.innerHTML = redemptionCompanies
       .map((c) => `<option value="${c.Id}">${escapeHtml(c.CompanyName)} (${escapeHtml(c.CompanyCode)})</option>`)
       .join('');
+    if (redemptionCompanies.some((c) => String(c.Id) === selected)) companySelect.value = selected;
     renderCompanies();
+    companiesPager.refresh();
+    tabs.setCount('companies', companiesCache.length);
     renderGroupCompaniesCheckboxes();
   } catch (err) {
     showToast(err.message);
@@ -229,7 +260,7 @@ function companyPartnerName(c) {
 
 function renderCompanies() {
   if (!companiesCache.length) {
-    companiesBody.innerHTML = '<tr><td colspan="7" class="text-muted">Chưa có công ty nào</td></tr>';
+    companiesBody.innerHTML = '<tr><td colspan="8" class="text-muted">Chưa có công ty nào</td></tr>';
     return;
   }
   companiesBody.innerHTML = companiesCache
@@ -278,8 +309,7 @@ function populateCompanyForm(c) {
   document.getElementById('companyBankAccount').value = c.BankAccount || '';
   document.getElementById('companyBankName').value = c.BankName || '';
   companySubmitBtn.textContent = 'Cập nhật công ty';
-  companyCancelBtn.classList.remove('hidden');
-  companyForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  showForm('company', true);
 }
 
 function resetCompanyForm() {
@@ -287,9 +317,7 @@ function resetCompanyForm() {
   companyFormTitle.textContent = 'Thêm công ty';
   companyForm.reset();
   companySubmitBtn.textContent = 'Lưu công ty';
-  companyCancelBtn.classList.add('hidden');
 }
-companyCancelBtn.addEventListener('click', resetCompanyForm);
 
 async function deleteCompany(id) {
   const company = companiesCache.find((c) => c.Id === id);
@@ -310,6 +338,8 @@ async function loadUnits() {
   try {
     unitsCache = await apiFetch('/redemption-units');
     renderUnits();
+    unitsPager.refresh();
+    tabs.setCount('units', unitsCache.length);
 
     const countByCompany = {};
     unitsCache.forEach((u) => {
@@ -377,18 +407,16 @@ function populateUnitForm(u) {
   document.getElementById('bankName').value = u.BankName || '';
   document.getElementById('dailyLimitAmount').value = u.DailyLimitAmount || '';
   unitSubmitBtn.textContent = 'Cập nhật điểm tiêu';
-  unitCancelBtn.classList.remove('hidden');
-  unitForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  showForm('unit', true);
 }
 
 function resetUnitForm() {
   editingUnitId = null;
   unitFormTitle.textContent = 'Thêm điểm tiêu';
   unitForm.reset();
+  if (newLocationId) locationSelect.value = String(newLocationId);
   unitSubmitBtn.textContent = 'Lưu điểm tiêu';
-  unitCancelBtn.classList.add('hidden');
 }
-unitCancelBtn.addEventListener('click', resetUnitForm);
 
 async function deleteUnit(id) {
   const unit = unitsCache.find((u) => u.Id === id);
@@ -435,6 +463,7 @@ async function loadAccessGroups() {
   try {
     accessGroupsCache = await apiFetch('/access-groups');
     renderAccessGroups(accessGroupsCache);
+    tabs.setCount('access', accessGroupsCache.length);
   } catch (err) {
     showToast(err.message);
   }
@@ -483,8 +512,7 @@ function populateAccessGroupForm(g) {
     cb.checked = companyIds.includes(Number(cb.value));
   });
   accessGroupSubmitBtn.textContent = 'Cập nhật nhóm quyền';
-  accessGroupCancelBtn.classList.remove('hidden');
-  accessGroupForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  showForm('accessGroup', true);
 }
 
 function resetAccessGroupForm() {
@@ -494,9 +522,7 @@ function resetAccessGroupForm() {
   toggleGroupCompaniesField();
   renderGroupCompaniesCheckboxes();
   accessGroupSubmitBtn.textContent = 'Lưu nhóm quyền';
-  accessGroupCancelBtn.classList.add('hidden');
 }
-accessGroupCancelBtn.addEventListener('click', resetAccessGroupForm);
 
 async function deleteAccessGroup(id) {
   const group = accessGroupsCache.find((g) => g.Id === id);
@@ -538,6 +564,7 @@ accessGroupForm.addEventListener('submit', async (e) => {
         showToast('Đã lưu nhóm quyền');
       }
       resetAccessGroupForm();
+      showForm('accessGroup', false);
       await loadAccessGroups();
     } catch (err) {
       showToast(err.message);
@@ -598,6 +625,7 @@ companyForm.addEventListener('submit', async (e) => {
         showToast('Đã lưu công ty');
       }
       resetCompanyForm();
+      showForm('company', false);
       await loadCompanies();
       loadUnits();
     } catch (err) {
@@ -630,9 +658,11 @@ unitForm.addEventListener('submit', async (e) => {
         showToast('Đã cập nhật điểm tiêu');
       } else {
         await apiFetch('/redemption-units', { method: 'POST', body: JSON.stringify(payload) });
+        newLocationId = null;
         showToast('Đã lưu điểm tiêu');
       }
       resetUnitForm();
+      showForm('unit', false);
       loadUnits();
     } catch (err) {
       showToast(err.message);

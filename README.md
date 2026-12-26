@@ -2540,7 +2540,24 @@ trong giai doan dau da sua lai dung thanh `v4.0`/`v4.1` trong danh sach duoi day
 commit/PR cu tren GitHub van con ghi so cu, chi sua lai o day va `package.json` cho dung quy
 uoc ve sau).
 
-Ban **moi nhat (v4.24)**: sua dung nguyen nhan goc loi may quet Zebra DS9308 (v4.22/v4.23 chi noi
+Ban **moi nhat (v4.25)**: theo yeu cau nguoi dung (da duyet anh demo) - thu gon cac man hinh dai
+thanh tab con. CHI doi giao dien (`public/` + noi dung Huong dan), khong doi API/DB, **khong co
+migration**.
+- **Thanh menu** con 1 dong: gom thanh 3 nhom Bao cao / Quan tri / Huong dan (`layout.js#NAV_GROUPS`),
+  van loc theo dung quyen tung tai khoan; nhom chi con 1 muc thi hien thang muc do.
+- **Ket noi API** 5 tab; luu thieu o bat buoc thi tu mo dung tab con thieu. **Don vi thu hoi** 4 tab
+  (tach rieng "Dia diem"), vao thay danh sach, bam "+ Them"/"Sua" moi mo form. **Lich gui email**,
+  **Bao cao doi soat**, **Voucher da su dung**, **Doi soat cheo Core**: 2 tab.
+- **Bao cao tong hop** thu gon theo diem tieu, bam vao dong de xem giao dich.
+- **Phan trang** bang dai (bao cao, nhat ky, danh sach don vi thu hoi - co them o tim khi dai hon 1
+  trang). Chi chia trang tren man hinh, Xuat Excel van du toan bo du lieu.
+- **Huong dan** co muc luc, xem tung chuong; "Xuat PDF" van in du moi chuong.
+- Ham dung chung: `public/js/compact.js` (tab + phan trang), `public/js/guide-chapters.js`. Man "Quet
+  voucher" giu nguyen.
+- Kiem thu tren SQL Server that (du lieu gia) + trinh duyet voi CSP that: them/sua/xoa, giu du lieu
+  dang nhap khi doi tab, file Excel du dong, menu theo 3 loai tai khoan, may tinh va dien thoai.
+
+Ban truoc do (v4.24): sua dung nguyen nhan goc loi may quet Zebra DS9308 (v4.22/v4.23 chi noi
 nguong theo phong doan, chua trung). Da tai hien bang Playwright: may quet KHONG gui Enter nen app
 dung im, nhan vien quet lai lan 2 -> 2 ma va thoi gian cong don -> bao nham la go tay (v4.23 con co
 the gui 2 ma dinh lien):
@@ -2552,7 +2569,7 @@ the gui 2 ma dinh lien):
 - Luu y: nguong 150ms/ky tu khi co Enter (v4.23) long hon mo ta cu - nguoi go nhanh (~120ms/ky tu)
   co the lot qua.
 
-Ban truoc do (v4.23): tiep noi v4.22 - may quet Zebra DS9308 cua 1 don vi van bi tu choi nham
+Ban truoc do nua (v4.23): tiep noi v4.22 - may quet Zebra DS9308 cua 1 don vi van bi tu choi nham
 la go tay du da co fix v4.22 (chi xu ly truong hop THIEU keydown, khong xu ly truong hop may quet
 GO CHAM hon nguong cu). Nghi do thong so "Inter-Character Delay" (do tre giua ky tu) cua dong may
 Zebra bi cau hinh cao hon mac dinh - theo yeu cau nguoi dung, nang nguong toc do cho phep tu

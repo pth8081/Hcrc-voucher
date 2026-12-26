@@ -24,19 +24,30 @@
     </div>
 
     <div id="connectionCard">
-    <div class="card">
+    <div class="tabs">
+      <button type="button" class="tab-btn active" data-tab="list">Danh sách kết nối</button>
+      <button type="button" class="tab-btn" data-tab="info">Thông tin &amp; xác thực</button>
+      <button type="button" class="tab-btn" data-tab="check">API kiểm tra</button>
+      <button type="button" class="tab-btn" data-tab="redeem">API thu hồi</button>
+      <button type="button" class="tab-btn" data-tab="test">Test voucher</button>
+    </div>
+
+    <div class="card" data-panel="list">
       <h2>Các kết nối Core Voucher API</h2>
       <p class="hint">Chỉ 1 kết nối được "Kích hoạt" tại 1 thời điểm - là kết nối mà toàn bộ app (màn hình quét voucher) đang sử dụng.</p>
       <div id="connList"><p class="text-muted">Đang tải...</p></div>
       <button id="newBtn" class="btn-secondary mt-10">+ Tạo kết nối mới</button>
     </div>
 
-    <div class="card">
+    <div class="card" data-panel="info check redeem">
       <h2 id="formTitle">Tạo kết nối mới</h2>
-      <label>Tên kết nối *</label>
-      <input id="f_name" placeholder="VD: Core Voucher - Production" />
 
-      <div class="grid2">
+      <div data-panel="info">
+      <div class="grid3">
+        <div>
+          <label>Tên kết nối *</label>
+          <input id="f_name" placeholder="VD: Core Voucher - Production" />
+        </div>
         <div>
           <label>Base URL *</label>
           <input id="f_baseUrl" placeholder="https://core-voucher.example.com" />
@@ -46,51 +57,8 @@
           <input id="f_timeoutMs" type="number" value="8000" min="1000" max="10000" />
         </div>
       </div>
-
-      <div class="section-title">Lọc mã voucher theo tiền tố (tùy chọn)</div>
-      <p class="hint">
-        So khớp <strong>chính xác từng ký tự</strong> (phân biệt hoa/thường) với phần <strong>bắt
-        đầu</strong> của mã — VD tiền tố "<code>E123</code>" khớp mã "<code>E1230001</code>" nhưng
-        <strong>KHÔNG</strong> khớp "<code>E124...</code>". Chỉ <strong>1 trong 2 cách</strong> dưới
-        đây có hiệu lực tại 1 thời điểm cho kết nối này — chọn cách đang áp dụng:
-      </p>
-      <label class="flex items-center gap-8 fw-normal mb-8">
-        <input type="radio" name="f_codePrefixFilterMode" id="f_filterModeExclude" value="EXCLUDE" class="checkbox-input" checked />
-        <span><strong>Loại trừ (blacklist)</strong> — mã trùng tiền tố liệt kê sẽ <strong>KHÔNG</strong> quét/thu hồi được, còn lại quét bình thường.</span>
-      </label>
-      <label class="flex items-center gap-8 fw-normal mb-8">
-        <input type="radio" name="f_codePrefixFilterMode" id="f_filterModeInclude" value="INCLUDE" class="checkbox-input" />
-        <span><strong>Chỉ chấp nhận (whitelist)</strong> — <strong>CHỈ</strong> mã trùng tiền tố liệt kê mới quét/thu hồi được, còn lại bị từ chối.</span>
-      </label>
-
-      <div id="excludeModeFields">
-        <label>Các tiền tố BỊ LOẠI TRỪ (cách nhau bằng dấu phẩy, để trống = không loại trừ gì)</label>
-        <input id="f_excludedCodePrefixes" placeholder="VD: C, TEST, X9" />
-      </div>
-      <div id="includeModeFields" class="hidden">
-        <label>Các tiền tố ĐƯỢC CHẤP NHẬN (cách nhau bằng dấu phẩy, bắt buộc có ít nhất 1 tiền tố)</label>
-        <input id="f_allowedCodePrefixes" placeholder="VD: FJ, CVA" />
-        <p class="hint">Để trống mục này mà vẫn chọn "Chỉ chấp nhận" sẽ bị từ chối khi lưu, vì nghĩa là chặn toàn bộ mã.</p>
-      </div>
-
-      <div class="section-title">Chứng chỉ CA của đối tác (chỉ cần khi gọi HTTPS bị lỗi xác minh)</div>
-      <p class="hint">
-        Bỏ qua mục này nếu Base URL ở trên dùng chứng chỉ HTTPS mua từ CA công khai (vd Let's
-        Encrypt, DigiCert...) - trường hợp thông thường, đã hoạt động sẵn không cần làm gì thêm.
-        Chỉ điền khi "Test kiểm tra"/"Test thu hồi" bị lỗi dạng xác minh chứng chỉ (vd
-        <code>UNABLE_TO_VERIFY_LEAF_SIGNATURE</code>, <code>SELF_SIGNED_CERT_IN_CHAIN</code>) -
-        lúc đó IT phía đối tác sẽ gửi cho bạn 1 file chứng chỉ CA công khai (<code>.crt</code>/<code>.pem</code>).
-      </p>
-      <label>Tải file chứng chỉ CA lên (.pem/.crt/.cer)</label>
-      <input type="file" id="f_customCaCertFile" accept=".pem,.crt,.cer,.cert,.txt" />
-      <label class="mt-10">Hoặc dán trực tiếp nội dung chứng chỉ (định dạng PEM)</label>
-      <textarea id="f_customCaCert" class="code" rows="6" placeholder="-----BEGIN CERTIFICATE-----&#10;MIID...&#10;-----END CERTIFICATE-----"></textarea>
-      <p class="hint">
-        Đây là file <strong>công khai</strong> (không phải bí mật) do đối tác cung cấp để xác minh
-        chính máy chủ của họ - an toàn khi tải/dán lên đây. <strong>Không</strong> dán nội dung bắt
-        đầu bằng "-----BEGIN PRIVATE KEY-----" (private key) vào mục này.
-      </p>
-
+      <div class="form-grid">
+        <div>
       <div class="section-title">Xác thực</div>
       <label>Kiểu xác thực</label>
       <select id="f_authType">
@@ -116,7 +84,57 @@
         <label>Password</label>
         <input id="f_basicPassword" type="password" placeholder="Nhập password (để trống = giữ nguyên giá trị đã lưu)" />
       </div>
+        </div>
+        <div>
+      <div class="section-title">Lọc mã voucher theo tiền tố (tùy chọn)</div>
+      <p class="hint">
+        So khớp <strong>chính xác từng ký tự</strong> (phân biệt hoa/thường) với phần <strong>bắt
+        đầu</strong> của mã — VD tiền tố "<code>E123</code>" khớp mã "<code>E1230001</code>" nhưng
+        <strong>KHÔNG</strong> khớp "<code>E124...</code>". Chỉ <strong>1 trong 2 cách</strong> dưới
+        đây có hiệu lực tại 1 thời điểm cho kết nối này — chọn cách đang áp dụng:
+      </p>
+      <label class="flex items-center gap-8 fw-normal mb-8">
+        <input type="radio" name="f_codePrefixFilterMode" id="f_filterModeExclude" value="EXCLUDE" class="checkbox-input" checked />
+        <span><strong>Loại trừ (blacklist)</strong> — mã trùng tiền tố liệt kê sẽ <strong>KHÔNG</strong> quét/thu hồi được, còn lại quét bình thường.</span>
+      </label>
+      <label class="flex items-center gap-8 fw-normal mb-8">
+        <input type="radio" name="f_codePrefixFilterMode" id="f_filterModeInclude" value="INCLUDE" class="checkbox-input" />
+        <span><strong>Chỉ chấp nhận (whitelist)</strong> — <strong>CHỈ</strong> mã trùng tiền tố liệt kê mới quét/thu hồi được, còn lại bị từ chối.</span>
+      </label>
 
+      <div id="excludeModeFields">
+        <label>Các tiền tố BỊ LOẠI TRỪ (cách nhau bằng dấu phẩy, để trống = không loại trừ gì)</label>
+        <input id="f_excludedCodePrefixes" placeholder="VD: C, TEST, X9" />
+      </div>
+      <div id="includeModeFields" class="hidden">
+        <label>Các tiền tố ĐƯỢC CHẤP NHẬN (cách nhau bằng dấu phẩy, bắt buộc có ít nhất 1 tiền tố)</label>
+        <input id="f_allowedCodePrefixes" placeholder="VD: FJ, CVA" />
+        <p class="hint">Để trống mục này mà vẫn chọn "Chỉ chấp nhận" sẽ bị từ chối khi lưu, vì nghĩa là chặn toàn bộ mã.</p>
+      </div>
+        </div>
+      </div>
+      <details class="collapsible" id="caCertDetails">
+      <summary>Chứng chỉ CA của đối tác (chỉ cần khi gọi HTTPS bị lỗi xác minh)</summary>
+      <p class="hint">
+        Bỏ qua mục này nếu Base URL ở trên dùng chứng chỉ HTTPS mua từ CA công khai (vd Let's
+        Encrypt, DigiCert...) - trường hợp thông thường, đã hoạt động sẵn không cần làm gì thêm.
+        Chỉ điền khi "Test kiểm tra"/"Test thu hồi" bị lỗi dạng xác minh chứng chỉ (vd
+        <code>UNABLE_TO_VERIFY_LEAF_SIGNATURE</code>, <code>SELF_SIGNED_CERT_IN_CHAIN</code>) -
+        lúc đó IT phía đối tác sẽ gửi cho bạn 1 file chứng chỉ CA công khai (<code>.crt</code>/<code>.pem</code>).
+      </p>
+      <label>Tải file chứng chỉ CA lên (.pem/.crt/.cer)</label>
+      <input type="file" id="f_customCaCertFile" accept=".pem,.crt,.cer,.cert,.txt" />
+      <label class="mt-10">Hoặc dán trực tiếp nội dung chứng chỉ (định dạng PEM)</label>
+      <textarea id="f_customCaCert" class="code" rows="6" placeholder="-----BEGIN CERTIFICATE-----&#10;MIID...&#10;-----END CERTIFICATE-----"></textarea>
+      <p class="hint">
+        Đây là file <strong>công khai</strong> (không phải bí mật) do đối tác cung cấp để xác minh
+        chính máy chủ của họ - an toàn khi tải/dán lên đây. <strong>Không</strong> dán nội dung bắt
+        đầu bằng "-----BEGIN PRIVATE KEY-----" (private key) vào mục này.
+      </p>
+      </details>
+      </div>
+
+      <div data-panel="check">
       <div class="section-title">Endpoint kiểm tra voucher (Check)</div>
       <div class="grid2">
         <div>
@@ -159,7 +177,9 @@
       <p class="hint">VD: nếu Core API trả về "0" nghĩa là chưa tiêu, thêm dòng: 0 -&gt; UNUSED</p>
       <div id="checkStatusMapRows"></div>
       <button type="button" class="btn-secondary" id="addCheckMapRow">+ Thêm dòng ánh xạ</button>
+      </div>
 
+      <div data-panel="redeem">
       <div class="section-title">Endpoint thu hồi voucher (Redeem)</div>
       <div class="grid2">
         <div>
@@ -199,17 +219,18 @@
       <label>Ánh xạ giá trị trạng thái</label>
       <div id="redeemStatusMapRows"></div>
       <button type="button" class="btn-secondary" id="addRedeemMapRow">+ Thêm dòng ánh xạ</button>
+      </div>
 
-      <div class="flex gap-10 mt-20">
+      <div class="form-actions">
         <button id="saveBtn" class="btn-primary">Lưu kết nối</button>
         <button id="saveActivateBtn" class="btn-secondary">Lưu &amp; Kích hoạt</button>
         <button id="resetBtn" class="btn-secondary" type="button">Làm mới form</button>
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" data-panel="test">
       <h2>Test trực tiếp voucher thật</h2>
-      <p class="hint">Dùng dữ liệu đang nhập trên form (chưa cần lưu) hoặc kết nối đã chọn ở trên để gọi thử Core API ngay, xem kết quả trả về có đúng như kỳ vọng không.</p>
+      <p class="hint">Dùng dữ liệu đang nhập trên form (chưa cần lưu) hoặc kết nối đã bấm "Sửa" ở tab "Danh sách kết nối" để gọi thử Core API ngay, xem kết quả trả về có đúng như kỳ vọng không.</p>
       <div id="testConnectionBanner" class="system-active-banner default">
         <span class="dot"></span>
         <span id="testConnectionBannerText"></span>
@@ -245,6 +266,7 @@
   <script src="/js/vendor/simplewebauthn-browser.umd.min.js"></script>
   <script src="/js/webauthn.js"></script>
   <script src="/js/layout.js"></script>
+  <script src="/js/compact.js"></script>
   <script src="/js/api-connection.js"></script>
 </body>
 </html>

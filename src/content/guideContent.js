@@ -140,7 +140,7 @@ voucher bạn vừa chọn (menu "Kết nối API") - không thể quét/thu h�
 được mở khóa lại. Chọn hệ thống voucher khác (nếu có) hoặc báo quản trị viên.</p>
 
 <h2>4. Các loại báo cáo</h2>
-<p>Tùy theo quyền được cấp, menu có thể hiện 1 hoặc cả 3 loại báo cáo sau - mỗi loại phục vụ
+<p>Tùy theo quyền được cấp, menu <strong>Báo cáo</strong> có thể hiện 1 hoặc cả 3 loại báo cáo sau - mỗi loại phục vụ
 mục đích khác nhau:</p>
 <table>
   <thead><tr><th>Báo cáo</th><th>Xem theo</th><th>Dùng khi nào</th></tr></thead>
@@ -171,7 +171,10 @@ trung tâm xác nhận (ĐÃ ĐỒNG BỘ) hay vẫn đang chờ gửi lại (CH
 <p>Riêng màn <strong>"Voucher đã sử dụng"</strong> có thêm cột <strong>"Số hóa đơn"</strong> (lấy
 từ ô bạn điền lúc thu hồi, xem mục 2) và 1 ô <strong>tìm theo số hóa đơn</strong> ở bộ lọc - gõ
 1 phần hoặc đầy đủ số hóa đơn để tìm lại đúng các voucher đã thu hồi cho hóa đơn đó. Cột này cũng
-có trong file Excel xuất ra.</p>
+có trong file Excel xuất ra. Cần xem nhanh 1 mã voucher cụ thể thì dùng tab <strong>"Tra cứu nhanh
+theo mã"</strong>, không cần chọn khoảng ngày.</p>
+<p>Trong <strong>"Báo cáo tổng hợp"</strong>, bấm vào dòng điểm tiêu để mở danh sách giao dịch bên
+trong. Các bảng dài được chia trang; file Excel xuất ra luôn đủ toàn bộ dữ liệu, không bị chia trang.</p>
 <div class="guide-figure">
   <img class="guide-screenshot" src="/images/guide-business/14-baocao-co-cot-hoadon.png" alt="Màn Voucher đã sử dụng có thêm cột Số hóa đơn và ô tìm theo số hóa đơn" />
   <p class="cap">Báo cáo "Voucher đã sử dụng" - thêm cột và ô tìm theo số hóa đơn</p>
@@ -179,7 +182,7 @@ có trong file Excel xuất ra.</p>
 
 <h2>5. Nhận báo cáo qua email tự động</h2>
 <p>Nếu tài khoản của bạn xem được ít nhất 1 trong 3 loại báo cáo ở mục 5, bạn có thể tự tạo 1
-<strong>lịch gửi báo cáo qua email</strong> (menu "Lịch gửi email báo cáo") thay vì phải vào xem
+<strong>lịch gửi báo cáo qua email</strong> (menu Báo cáo -&gt; "Lịch gửi email báo cáo", tab "Tạo lịch mới") thay vì phải vào xem
 rồi tự xuất Excel mỗi lần: chọn loại báo cáo, khoảng ngày (có cả lựa chọn tự chọn Từ ngày-Đến
 ngày), hệ thống voucher muốn gửi (bắt buộc tick ít nhất 1), email người nhận, và tần suất gửi
 (hàng ngày/tuần/tháng). Bạn chỉ thấy và quản lý được đúng lịch do chính mình tạo. Dữ liệu gửi đi
@@ -264,7 +267,7 @@ buộc phải có ít nhất 1 kết nối đang "Kích hoạt"</strong> thì m�
     <strong>Redeem</strong> (thu hồi thật) - method, vị trí mã voucher (path/query/body), và
     <strong>ánh xạ các field</strong> trong phản hồi JSON trả về sang các trường chuẩn của app
     (status, mệnh giá, ngày cấp...).</li>
-  <li><strong>Luôn bấm "Test kiểm tra"</strong> với 1 mã voucher thật ngay trên form (chưa cần
+  <li><strong>Luôn bấm "Test kiểm tra"</strong> với 1 mã voucher thật ở tab "Test voucher" (chưa cần
     Lưu) để xác nhận cấu hình đúng trước khi "Lưu &amp; Kích hoạt" cho toàn bộ hệ thống sử dụng.
     Riêng "Test thu hồi" sẽ <strong>tiêu thật</strong> voucher - chỉ dùng với mã không quan
     trọng.</li>
@@ -501,6 +504,10 @@ lưu lại là dùng song song được ngay 2 hệ thống, không cần tạo 
 <p>1 <strong>Công ty</strong> có thể có nhiều <strong>Điểm tiêu</strong> (vd 1 chuỗi nhiều chi
 nhánh). Thông tin liên hệ/thuế/ngân hàng khai báo ở cấp Công ty, dùng chung cho toàn bộ điểm
 tiêu của công ty đó. Điểm tiêu là đơn vị thực sự gắn với từng tài khoản nhân viên (xem mục 1).</p>
+<p>Màn hình chia 4 tab: <strong>Công ty / Địa điểm / Điểm tiêu / Nhóm quyền xem báo cáo</strong>.
+Mỗi tab mở ra là danh sách, bấm nút <strong>"+ Thêm..."</strong> để khai báo mới hoặc
+<strong>"Sửa"</strong> trên từng dòng. Mở chi nhánh mới hoàn toàn thì thêm ở tab "Địa điểm" trước,
+rồi sang tab "Điểm tiêu" gán vào công ty.</p>
 
 <h2>5. Nhóm quyền xem báo cáo theo công ty</h2>
 <p>Mặc định 1 tài khoản chỉ xem được báo cáo của đúng công ty mình phụ trách. Nếu cần 1 tài
@@ -531,7 +538,7 @@ máy chủ nội bộ, mật khẩu tài khoản gửi mail thật) nên <strong
 <p class="hint">Để trống ô Password khi sửa = giữ nguyên mật khẩu đã lưu (không bắt phải gõ lại
 mỗi lần chỉnh sửa các trường khác).</p>
 
-<h3>7b. Lịch gửi email báo cáo (menu "Lịch gửi email báo cáo") - dùng chung mọi tài khoản</h3>
+<h3>7b. Lịch gửi email báo cáo (menu Báo cáo -&gt; Lịch gửi email báo cáo) - dùng chung mọi tài khoản</h3>
 <p>Mở cho <strong>bất kỳ tài khoản nào xem được ít nhất 1 trong 3 loại báo cáo</strong> (không
 riêng quản trị) - mỗi người tự tạo lịch gửi cho chính mình hoặc cho đồng nghiệp/đối tác (ô "Email
 người nhận"), không cần chia sẻ tài khoản chỉ để lấy báo cáo định kỳ.</p>

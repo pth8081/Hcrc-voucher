@@ -54,8 +54,12 @@
       </div>
     </div>
 
-    <div class="card">
-      <h3>Tổng hợp theo địa điểm</h3>
+    <div class="tabs">
+      <button type="button" class="tab-btn active" data-tab="summary">Tổng hợp theo địa điểm</button>
+      <button type="button" class="tab-btn" data-tab="detail">Chi tiết giao dịch</button>
+    </div>
+
+    <div class="card" data-panel="summary">
       <div class="table-wrap table-responsive">
       <table>
         <thead><tr><th>Công ty</th><th>Địa điểm</th><th>Điểm tiêu</th><th>Số lượng</th><th>Tổng tiền</th></tr></thead>
@@ -64,8 +68,7 @@
       </div>
     </div>
 
-    <div class="card">
-      <h3>Chi tiết giao dịch</h3>
+    <div class="card" data-panel="detail">
       <div class="table-wrap table-responsive">
       <table>
         <thead><tr><th>Ngày giờ</th><th>TRANS_NUM</th><th>Mã voucher</th><th>Thời hạn</th><th>Người thu hồi</th><th>Công ty</th><th>Địa điểm</th><th>Điểm tiêu</th><th>Hệ thống</th><th>Mệnh giá</th><th>Số hóa đơn</th></tr></thead>
@@ -80,6 +83,7 @@
   <script src="/js/vendor/simplewebauthn-browser.umd.min.js"></script>
   <script src="/js/webauthn.js"></script>
   <script src="/js/layout.js"></script>
+  <script src="/js/compact.js"></script>
   <script src="/js/reportFilters.js"></script>
   <script src="/js/report.js"></script>
 </body>

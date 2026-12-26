@@ -29,24 +29,27 @@ const MENU_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 // permission: null/undefined = luon hien (moi tai khoan); ten khac = phai co
 // user.permissions[ten] = true moi hien (xem authService.js#issueSession - quyen duoc "chup"
 // vao session luc dang nhap, khong can goi them API o day).
+//
+// group (v4.25): muc co `group` duoc gom vao 1 dropdown tren thanh menu (xem NAV_GROUPS) cho menu
+// chi con 1 dong; muc khong co `group` nam thang tren thanh menu.
 const NAV_ITEMS = [
   { key: 'scan', href: '/index.html', label: 'Quét voucher', icon: NAV_ICONS.scan, permission: 'canRedeemVoucher' },
-  { key: 'report', href: '/report.html', label: 'Báo cáo đối soát', icon: NAV_ICONS.report, permission: 'canViewReconciliation' },
-  { key: 'summary-report', href: '/summary-report.html', label: 'Báo cáo tổng hợp', icon: NAV_ICONS.summaryReport, permission: 'canViewSummary' },
-  { key: 'used-vouchers', href: '/used-vouchers.html', label: 'Voucher đã sử dụng', icon: NAV_ICONS.usedVouchers, permission: 'canViewUsedVouchers' },
-  { key: 'guide-business', href: '/guide-business.html', label: 'Hướng dẫn nghiệp vụ', icon: NAV_ICONS.guide, permission: 'canViewBusinessGuide' },
-  { key: 'guide-system', href: '/guide-system.html', label: 'Hướng dẫn hệ thống', icon: NAV_ICONS.guide, permission: 'canViewSystemGuide' },
+  { key: 'report', group: 'report', href: '/report.html', label: 'Báo cáo đối soát', icon: NAV_ICONS.report, permission: 'canViewReconciliation' },
+  { key: 'summary-report', group: 'report', href: '/summary-report.html', label: 'Báo cáo tổng hợp', icon: NAV_ICONS.summaryReport, permission: 'canViewSummary' },
+  { key: 'used-vouchers', group: 'report', href: '/used-vouchers.html', label: 'Voucher đã sử dụng', icon: NAV_ICONS.usedVouchers, permission: 'canViewUsedVouchers' },
+  { key: 'guide-business', group: 'guide', href: '/guide-business.html', label: 'Hướng dẫn nghiệp vụ', icon: NAV_ICONS.guide, permission: 'canViewBusinessGuide' },
+  { key: 'guide-system', group: 'guide', href: '/guide-system.html', label: 'Hướng dẫn hệ thống', icon: NAV_ICONS.guide, permission: 'canViewSystemGuide' },
   // M16: chi hien voi tai khoan duoc gan quan tri gioi han theo 1 he thong voucher (vd Fuji) -
   // xem requirePartnerAdmin.js/partnerAdminService.js. Tai khoan quan tri day du KHONG co quyen
   // nay (permissions.isPartnerAdmin luon false - xem permissionService.js#ADMIN_PERMISSIONS) nen
   // muc nay tu an voi ho, khong trung lap voi man hinh "Tai khoan" day du da co san.
-  { key: 'partner-admin', href: '/partner-admin.html', label: 'Quản trị đối tác', icon: NAV_ICONS.users, permission: 'isPartnerAdmin' },
+  { key: 'partner-admin', group: 'admin', href: '/partner-admin.html', label: 'Quản trị đối tác', icon: NAV_ICONS.users, permission: 'isPartnerAdmin' },
   // v3.84: quyen RIENG (khong con la "chi can xem 1 trong 3 bao cao" nhu truoc) - mac dinh TAT
   // cho nhan vien thuong, tu dong BAT cho Quan tri doi tac/Quan tri day du - xem permissionService.js.
   // Server (emailSchedule.routes.js) con doi hoi THEM dieu kien co quyen xem bao cao, nhung o day
   // chi can kiem tra DUNG quyen nay la du de quyet dinh an/hien menu (truong hop co quyen nay ma
   // khong co quyen bao cao nao la hiem, HCRC/doi tac se cap ca 2 cung luc trong thuc te).
-  { key: 'email-schedules', href: '/email-schedules.html', label: 'Lịch gửi email báo cáo', icon: NAV_ICONS.email, permission: 'canManageEmailSchedules' },
+  { key: 'email-schedules', group: 'report', href: '/email-schedules.html', label: 'Lịch gửi email báo cáo', icon: NAV_ICONS.email, permission: 'canManageEmailSchedules' },
   // sql/049/050 (theo yeu cau nguoi dung): man hinh RIENG, GON hon "Ket noi API" (khong Base URL/
   // xac thuc/mapping), cho xem/sua loc ma voucher theo tien to - dung duoc boi CA Quan tri HCRC
   // LAN Quan tri doi tac, MIEN LA duoc cap 1 trong 4 quyen rieng tuong ung (OR, giong "email-schedules"
@@ -54,7 +57,7 @@ const NAV_ITEMS = [
   // xem lan sua, 2 quyen Xem (AdminCanViewVoucherFilter/PartnerAdminCanViewVoucherFilter, sql/050)
   // CHI cho xem - KHONG tu dong co san cho ai, phai duoc 1 Quan tri HCRC chu dong cap qua man "Tai khoan".
   {
-    key: 'voucher-code-filter',
+    key: 'voucher-code-filter', group: 'admin',
     href: '/voucher-code-filter.html',
     label: 'Cấu hình mã voucher',
     icon: NAV_ICONS.voucherFilter,
@@ -65,7 +68,7 @@ const NAV_ITEMS = [
   // mau voi "voucher-code-filter" o tren: dung duoc boi CA Quan tri HCRC lan Quan tri doi tac,
   // CHI khi duoc cap RIENG 1 trong 2 quyen tuong ung - KHONG tu dong co san cho ai.
   {
-    key: 'core-reconciliation',
+    key: 'core-reconciliation', group: 'report',
     href: '/core-reconciliation.html',
     label: 'Đối soát chéo Core',
     icon: NAV_ICONS.reconcileCore,
@@ -102,6 +105,13 @@ const ADMIN_NAV_ITEMS = [
   { key: 'email-settings', href: '/email-settings.html', label: 'Thiết lập email', icon: NAV_ICONS.email, permission: 'adminCanManageEmailSettings' },
 ];
 
+// Thu tu hien thi tren thanh menu: Quet voucher -> 3 nhom duoi day -> cac muc le con lai (Bao mat).
+const NAV_GROUPS = [
+  { key: 'report', label: 'Báo cáo', icon: NAV_ICONS.report },
+  { key: 'admin', label: 'Quản trị', icon: NAV_ICONS.units },
+  { key: 'guide', label: 'Hướng dẫn', icon: NAV_ICONS.guide },
+];
+
 function initials(name) {
   if (!name) return '?';
   const parts = String(name).trim().split(/\s+/);
@@ -133,11 +143,32 @@ function renderTopbar(activeKey) {
   const visibleNavItems = NAV_ITEMS.filter(hasPermission);
   // M20 (v3.81): truoc day showAdminMenu chi dua vao role !== 'staff' (moi tai khoan Quan tri
   // luon thay du ca 5 muc) - gio loc THEM tung muc theo quyen rieng (adminCanManageUnits/...),
-  // an ca dropdown "Quan tri" neu khong con muc nao duoc phep (vd 1 tai khoan Quan tri bi bo tick
-  // het ca 5, tuy hiem nhung van co the xay ra).
+  // nhom "Quan tri" tu an neu khong con muc nao duoc phep (xem navGroup ben duoi).
   const visibleAdminNavItems = role !== 'staff' ? ADMIN_NAV_ITEMS.filter(hasPermission) : [];
-  const showAdminMenu = visibleAdminNavItems.length > 0;
-  const adminMenuActive = ADMIN_NAV_ITEMS.some((item) => item.key === activeKey);
+
+  const navLink = (item) => `
+    <a href="${item.href}" class="nav-link ${item.key === activeKey ? 'active' : ''}">
+      ${item.icon}<span>${item.label}</span>
+    </a>`;
+  const navGroup = (group) => {
+    const items = visibleNavItems.filter((item) => item.group === group.key)
+      .concat(group.key === 'admin' ? visibleAdminNavItems : []);
+    // Nhom chi con 1 muc (tai khoan it quyen, vd nhan vien chi xem duoc 1 bao cao): hien thang muc
+    // do thay vi bat bam them 1 lan de mo dropdown chi co 1 dong.
+    if (items.length <= 1) return items.map(navLink).join('');
+    const isActive = items.some((item) => item.key === activeKey);
+    return `
+      <div class="nav-dropdown">
+        <button type="button" class="nav-link nav-dropdown-trigger ${isActive ? 'active' : ''}" aria-expanded="false">
+          ${group.icon}<span>${group.label}</span>${NAV_ICONS.chevron}
+        </button>
+        <div class="nav-dropdown-panel">${items.map(navLink).join('')}</div>
+      </div>`;
+  };
+  const singleItems = visibleNavItems.filter((item) => !item.group);
+  const navHtml = singleItems.filter((item) => item.key === 'scan').map(navLink).join('')
+    + NAV_GROUPS.map(navGroup).join('')
+    + singleItems.filter((item) => item.key !== 'scan').map(navLink).join('');
 
   mount.outerHTML = `
     <header class="topbar">
@@ -154,26 +185,7 @@ function renderTopbar(activeKey) {
         </button>
         <div class="topbar-panel" id="topbarPanel">
           <nav class="nav-links">
-            ${visibleNavItems.map(
-              (item) => `
-              <a href="${item.href}" class="nav-link ${item.key === activeKey ? 'active' : ''}">
-                ${item.icon}<span>${item.label}</span>
-              </a>`
-            ).join('')}
-            ${showAdminMenu ? `
-            <div class="nav-dropdown">
-              <button type="button" class="nav-link nav-dropdown-trigger ${adminMenuActive ? 'active' : ''}" id="adminMenuTrigger" aria-expanded="false">
-                ${NAV_ICONS.units}<span>Quản trị</span>${NAV_ICONS.chevron}
-              </button>
-              <div class="nav-dropdown-panel" id="adminMenuPanel">
-                ${visibleAdminNavItems.map(
-                  (item) => `
-                  <a href="${item.href}" class="nav-link ${item.key === activeKey ? 'active' : ''}">
-                    ${item.icon}<span>${item.label}</span>
-                  </a>`
-                ).join('')}
-              </div>
-            </div>` : ''}
+            ${navHtml}
           </nav>
           <div class="topbar-user">
             <div class="user-avatar">${initials(displayName)}</div>
@@ -208,21 +220,23 @@ function renderTopbar(activeKey) {
     topbarToggle.setAttribute('aria-expanded', 'false');
   });
 
-  const adminMenuTrigger = document.getElementById('adminMenuTrigger');
-  const adminMenuPanel = document.getElementById('adminMenuPanel');
-  if (adminMenuTrigger && adminMenuPanel) {
-    adminMenuTrigger.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const isOpen = adminMenuPanel.classList.toggle('open');
-      adminMenuTrigger.setAttribute('aria-expanded', String(isOpen));
+  const dropdowns = Array.from(topbarPanel.querySelectorAll('.nav-dropdown'));
+  const setDropdown = (dropdown, open) => {
+    dropdown.querySelector('.nav-dropdown-panel').classList.toggle('open', open);
+    dropdown.querySelector('.nav-dropdown-trigger').setAttribute('aria-expanded', String(open));
+  };
+  dropdowns.forEach((dropdown) => {
+    dropdown.querySelector('.nav-dropdown-trigger').addEventListener('click', () => {
+      const willOpen = !dropdown.querySelector('.nav-dropdown-panel').classList.contains('open');
+      dropdowns.forEach((d) => setDropdown(d, d === dropdown && willOpen));
     });
-    document.addEventListener('click', (e) => {
-      if (!adminMenuPanel.classList.contains('open')) return;
-      if (adminMenuPanel.contains(e.target) || adminMenuTrigger.contains(e.target)) return;
-      adminMenuPanel.classList.remove('open');
-      adminMenuTrigger.setAttribute('aria-expanded', 'false');
-    });
-  }
+  });
+  document.addEventListener('click', (e) => {
+    dropdowns.forEach((d) => { if (!d.contains(e.target)) setDropdown(d, false); });
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') dropdowns.forEach((d) => setDropdown(d, false));
+  });
 
   document.getElementById('logoutLink').addEventListener('click', async (e) => {
     e.preventDefault();

@@ -25,6 +25,12 @@
     </div>
 
     <div id="mainCard">
+      <div class="tabs">
+        <button type="button" class="tab-btn active" data-tab="new">Đối soát mới</button>
+        <button type="button" class="tab-btn" data-tab="history">Lịch sử đối soát</button>
+      </div>
+
+      <div data-panel="new">
       <div class="card">
         <h2>Đối soát chéo Core</h2>
         <p class="hint">
@@ -124,7 +130,9 @@
         </div>
       </div>
 
-      <div class="card">
+      </div>
+
+      <div class="card" data-panel="history">
         <h3 class="m-0">Lịch sử các lần đối soát gần đây</h3>
         <div class="table-wrap table-responsive mt-10">
           <table>
@@ -139,6 +147,7 @@
   <script src="/js/api.js"></script>
   <script src="/js/pwa.js"></script>
   <script src="/js/layout.js"></script>
+  <script src="/js/compact.js"></script>
   <script src="/js/core-reconciliation.js"></script>
 </body>
 </html>
