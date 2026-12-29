@@ -1,5 +1,6 @@
 const ExcelJS = require('exceljs');
 const { sql, getPool } = require('../config/db');
+const { REPORT_JOINS, COMPANY_ID_SQL, COMPANY_NAME_SQL, buildVisibilityFilter } = require('../utils/reportSql');
 
 const UNASSIGNED_COMPANY = 'Chua gan cong ty';
 const UNASSIGNED_POINT = 'Chua xac dinh diem tieu';
@@ -16,27 +17,16 @@ const MAX_EXPORT_ROWS = 20000;
  * cong ty doi tac va tong hop toan bo cac cong ty.
  */
 /**
- * visibleLocationCodes (xem reportAccessService.js): null = duoc xem toan bo (khong loc);
+ * visibility (xem reportSql.js#buildVisibilityFilter): null = duoc xem toan bo (khong loc);
  * [] = khong duoc xem dia diem nao; [...] = chi xem dung cac dia diem do.
  * companyId/redemptionUnitId/userId = null -> KHONG loc them (xem reportService.js, cung 1 bo
  * loc tai khoan/cong ty/diem thu hoi dung chung cho ca 3 bao cao).
  */
-async function consolidatedReport({ fromDate, toDate, visibleLocationCodes, companyId, redemptionUnitId, userId, connectionIds, includeUntaggedConnections, maxRows }) {
+async function consolidatedReport({ fromDate, toDate, visibility, companyId, redemptionUnitId, userId, connectionIds, includeUntaggedConnections, maxRows }) {
   const pool = await getPool();
   const request = pool.request().input('fromDate', sql.Date, fromDate).input('toDate', sql.Date, toDate);
 
-  let locationFilter = '';
-  if (visibleLocationCodes !== null && visibleLocationCodes !== undefined) {
-    if (!visibleLocationCodes.length) {
-      locationFilter = ' AND 1 = 0';
-    } else {
-      const placeholders = visibleLocationCodes.map((code, i) => {
-        request.input(`locCode${i}`, sql.NVarChar(100), code);
-        return `@locCode${i}`;
-      });
-      locationFilter = ` AND LTRIM(RTRIM(vs.Locations_Detail)) IN (${placeholders.join(', ')})`;
-    }
-  }
+  const locationFilter = buildVisibilityFilter(request, visibility);
 
   let extraFilter = '';
   if (companyId) {
@@ -86,28 +76,12 @@ async function consolidatedReport({ fromDate, toDate, visibleLocationCodes, comp
         vs.User_Name, vs.TRANS_NUM, vs.Voucher_Serial, vs.Voucher_Code,
         DATEADD(HOUR, -7, vs.Created_Date) AS Created_Date,
         vs.Locations_Detail, vs.Location_DetailName, vs.VALUE_AMT, vs.Sync,
-        ru.PartnerName, ru.CompanyId, rc.CompanyName, vri.InvoiceNumber, vrc.ExpiryDate
+        ru.PartnerName, ${COMPANY_ID_SQL} AS CompanyId, ${COMPANY_NAME_SQL} AS CompanyName, vri.InvoiceNumber, vrc.ExpiryDate
       FROM dbo.VOUCHER_SYNC vs
-      LEFT JOIN (
-        -- M8: khi 1 LocationCode bi trung nhieu dong (du lieu Locations_Detail dung chung voi
-        -- Core), truoc day chon dai dien "dau tien theo id" bat ke dong do co duoc gan Don vi
-        -- thu hoi/Cong ty hay khong - neu dong duoc chon lai khong co anh xa, voucher se hien
-        -- "chua gan cong ty" du that ra 1 dong trung khac CO gan. Uu tien dong DA CO anh xa
-        -- RedemptionUnits truoc (CASE 0 truoc 1), chi lay dong khong co anh xa khi khong con
-        -- lua chon nao khac.
-        SELECT id, LTRIM(RTRIM(LocationCode)) AS LocationCode,
-          ROW_NUMBER() OVER (
-            PARTITION BY LTRIM(RTRIM(LocationCode))
-            ORDER BY CASE WHEN EXISTS (SELECT 1 FROM dbo.RedemptionUnits ru0 WHERE ru0.LocationDetailId = d.id) THEN 0 ELSE 1 END, id
-          ) AS rn
-        FROM dbo.Locations_Detail d
-      ) ld ON ld.LocationCode = LTRIM(RTRIM(vs.Locations_Detail)) AND ld.rn = 1
-      LEFT JOIN dbo.RedemptionUnits ru ON ru.LocationDetailId = ld.id
-      LEFT JOIN dbo.RedemptionCompanies rc ON rc.Id = ru.CompanyId
-      LEFT JOIN dbo.VoucherRedemptionConnections vrc ON vrc.TransNum = vs.TRANS_NUM
+    ${REPORT_JOINS}
       LEFT JOIN dbo.VoucherRedemptionInvoices vri ON vri.TransNum = vs.TRANS_NUM
       WHERE CAST(vs.Created_Date AS DATE) BETWEEN @fromDate AND @toDate${locationFilter}${extraFilter}
-      ORDER BY rc.CompanyName, ru.PartnerName, vs.Created_Date
+      ORDER BY ${COMPANY_NAME_SQL}, ru.PartnerName, vs.Created_Date
     `);
 
   return buildHierarchy(result.recordset);

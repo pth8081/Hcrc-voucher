@@ -63,18 +63,26 @@ async function getLocationCodesForCompanies(companyIds) {
  *     duoc ca 2 he thong 1 lan dang nhap) van duoc tinh vao bao cao cua doi tac, du ban than tai
  *     khoan/dia diem do khong thuoc "cong ty cua doi tac" - dung yeu cau nguoi dung.
  */
-async function getAllLocationCodesForPartnerConnection(connectionId) {
+async function getPartnerConnectionScope(connectionId) {
   const ownCompanies = await companyService.listByConnection(connectionId);
   const [codesFromCompanies, codesFromAccounts] = await Promise.all([
     getLocationCodesForCompanies(ownCompanies.map((c) => c.Id)),
     userVoucherSystemService.getLocationCodesForConnection(connectionId),
   ]);
-  return Array.from(new Set([...codesFromCompanies, ...codesFromAccounts]));
+  return { companyIds: ownCompanies.map((c) => c.Id), codesFromCompanies, codesFromAccounts };
+}
+
+/** codes: moi diem duoc xem theo gan ket HIEN TAI (dung cho cac o loc). ownCodes + companyIds: dung de
+ * loc GIAO DICH, theo cong ty luc thu hoi - xem reportSql.js#buildVisibilityFilter. */
+function specificScope({ ownCodes, codesFromCompanies, companyIds }) {
+  const unique = (list) => Array.from(new Set(list.filter(Boolean)));
+  return { scope: 'specific', codes: unique([...ownCodes, ...codesFromCompanies]), ownCodes: unique(ownCodes), companyIds };
 }
 
 /**
  * Tinh pham vi dia diem 1 tai khoan duoc xem trong bao cao.
- * Tra ve { scope: 'all' } (khong loc gi ca) hoac { scope: 'own'|'specific', codes: string[] }.
+ * Tra ve { scope: 'all', codes: null } (khong loc gi ca) hoac { scope: 'own'|'specific', codes,
+ * ownCodes, companyIds } (xem specificScope() o tren).
  *
  * Tai khoan QUAN TRI HE THONG (Users.status = 1, role=1) quan ly toan bo cong ty/diem tieu nen
  * MAC DINH duoc xem TOAN BO bao cao, giong hanh vi truoc khi co tinh nang phan quyen nay - nhom
@@ -93,12 +101,15 @@ async function getAllLocationCodesForPartnerConnection(connectionId) {
  */
 async function resolveVisibleLocationCodes({ userId, ownLocationsDetail, role }) {
   const ownCode = ownLocationsDetail ? String(ownLocationsDetail).trim() : null;
+  const partnerScope = async (connectionId) => {
+    const { companyIds, codesFromCompanies, codesFromAccounts } = await getPartnerConnectionScope(connectionId);
+    return specificScope({ ownCodes: [ownCode, ...codesFromAccounts], codesFromCompanies, companyIds });
+  };
 
   if (Number(role) !== 1) {
     const permissions = await permissionService.getPermissions(userId);
     if (permissions.isPartnerAdmin && permissions.partnerAdminConnectionId) {
-      const codes = Array.from(new Set([ownCode, ...(await getAllLocationCodesForPartnerConnection(permissions.partnerAdminConnectionId))].filter(Boolean)));
-      return { scope: 'specific', codes };
+      return partnerScope(permissions.partnerAdminConnectionId);
     }
   }
 
@@ -106,12 +117,13 @@ async function resolveVisibleLocationCodes({ userId, ownLocationsDetail, role })
 
   if (!group) {
     if (Number(role) === 1) {
-      return { scope: 'all', codes: null };
+      return { scope: 'all', codes: null, ownCodes: [], companyIds: [] };
     }
     // Tai khoan chua duoc gan dia diem (LocationsDetail rong) VA khong o trong nhom quyen nao:
     // se luon thay bao cao trong, khong the phan biet voi "hom nay khong co giao dich" tren giao
     // dien - danh dau ro de controller/frontend bao dung nguyen nhan thay vi de trong lang.
-    return { scope: 'own', codes: ownCode ? [ownCode] : [], unassigned: !ownCode };
+    const codes = ownCode ? [ownCode] : [];
+    return { scope: 'own', codes, ownCodes: codes, companyIds: [], unassigned: !ownCode };
   }
 
   // M20 (v3.81/v3.82, QUAN TRONG - bao mat): nhom quyen CO CHU (CreatedByPartnerConnectionId
@@ -119,19 +131,17 @@ async function resolveVisibleLocationCodes({ userId, ownLocationsDetail, role })
   // 'ALL' KHONG DUOC hieu nhu ALL cua HCRC (bo qua loc hoan toan, tra ve { scope: 'all' }) - lam
   // vay se lo du lieu VOUCHER_SYNC cua HCRC va MOI doi tac khac neu nhom nay vo tinh (hoac co y,
   // vd admin gan nham) duoc gan cho 1 tai khoan KHONG bi gioi han he thong. Phai tinh lai thanh
-  // danh sach dia diem "toan bo he thong" cua DUNG doi tac do (getAllLocationCodesForPartnerConnection).
+  // danh sach dia diem "toan bo he thong" cua DUNG doi tac do (getPartnerConnectionScope).
   if (group.scopeType === 'ALL') {
     if (group.createdByPartnerConnectionId) {
-      const codes = Array.from(new Set([ownCode, ...(await getAllLocationCodesForPartnerConnection(group.createdByPartnerConnectionId))].filter(Boolean)));
-      return { scope: 'specific', codes };
+      return partnerScope(group.createdByPartnerConnectionId);
     }
-    return { scope: 'all', codes: null };
+    return { scope: 'all', codes: null, ownCodes: [], companyIds: [] };
   }
 
   const companyIds = await getGroupCompanyIds(group.groupId);
   const codesFromCompanies = await getLocationCodesForCompanies(companyIds);
-  const codes = Array.from(new Set([ownCode, ...codesFromCompanies].filter(Boolean)));
-  return { scope: 'specific', codes };
+  return specificScope({ ownCodes: [ownCode], codesFromCompanies, companyIds });
 }
 
 // =====================================================================

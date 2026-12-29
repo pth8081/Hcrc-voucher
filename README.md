@@ -2544,7 +2544,17 @@ trong giai doan dau da sua lai dung thanh `v4.0`/`v4.1` trong danh sach duoi day
 commit/PR cu tren GitHub van con ghi so cu, chi sua lai o day va `package.json` cho dung quy
 uoc ve sau).
 
-Ban **moi nhat (v4.26)**: ra soat nghiep vu theo yeu cau nguoi dung - sua 10 lo hong (moi loi deu da
+Ban **moi nhat (v4.27)**: theo yeu cau nguoi dung (muc B1 cua dot ra soat nghiep vu) - luu CO DINH
+cong ty tai thoi diem thu hoi, chuyen diem tieu sang cong ty khac khong con keo doanh thu cu theo.
+- **CO MIGRATION `sql/055`**: them `CompanyId`/`CompanyName` vao `VoucherRedemptionConnections` (bang
+  app tu tao, khong dung den `VOUCHER_SYNC`) va chot giao dich CU theo gan ket hien tai (chi chay 1 lan).
+- 3 bao cao, Excel, email va Doi soat cheo Core dung chung `src/utils/reportSql.js` (truoc moi noi chep 1
+  ban). Cong ty = da chot luc thu hoi, khong co moi lay theo diem hien tai (giao dich he thong khac ghi).
+- **Pham vi xem** cung theo cong ty luc thu hoi: chuyen diem thi cong ty moi khong thay doanh thu cu cua
+  cong ty cu, cong ty cu khong mat du lieu. O loc "Cong ty" gom ca cong ty chi con giao dich cu.
+- Da so sanh bao cao 4 loai tai khoan truoc/sau nang cap tren cung du lieu: giong het.
+
+Ban truoc do (v4.26): ra soat nghiep vu theo yeu cau nguoi dung - sua 10 lo hong (moi loi deu da
 tai hien tren SQL Server + Core gia lap truoc khi sua). **Khong co migration.**
 - **Job dong bo lai** khong con bo cuoc khi Core mat ket noi lau (truoc: 20 lan ~ 100 phut la dung han,
   Core van coi voucher chua dung). Chi lan Core TU CHOI moi tinh vao `SYNC_RETRY_MAX_ATTEMPTS`. Ban ghi
@@ -2562,7 +2572,7 @@ tai hien tren SQL Server + Core gia lap truoc khi sua). **Khong co migration.**
 - Ngay mac dinh cua bao cao theo gio VN (truoc 7h sang khong con ra hom truoc).
 - **Xuat Excel** vuot gioi han thi bao loi thay vi cat am tham; Nhat ky xuat du (truoc bi cat 1.000 dong).
 
-Ban truoc do (v4.25): theo yeu cau nguoi dung (da duyet anh demo) - thu gon cac man hinh dai
+Ban truoc do nua (v4.25): theo yeu cau nguoi dung (da duyet anh demo) - thu gon cac man hinh dai
 thanh tab con. CHI doi giao dien (`public/` + noi dung Huong dan), khong doi API/DB, **khong co
 migration**.
 - **Thanh menu** con 1 dong: gom thanh 3 nhom Bao cao / Quan tri / Huong dan (`layout.js#NAV_GROUPS`),

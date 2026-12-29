@@ -414,7 +414,7 @@ async function resolveScheduleScope(schedule) {
     if (err.statusCode !== 403) throw err;
     throw forbidden(`Tài khoản tạo lịch này (${owner.Username}) đã bị xóa hoặc hết hạn nên hệ thống ngừng gửi - hãy xóa lịch này và tạo lại bằng tài khoản đang hoạt động.`);
   }
-  const { codes: visibleLocationCodes } = await reportAccessService.resolveVisibleLocationCodes({
+  const visibility = await reportAccessService.resolveVisibleLocationCodes({
     userId: owner.UserID,
     ownLocationsDetail: owner.Locations_Detail,
     role: owner.status,
@@ -439,7 +439,7 @@ async function resolveScheduleScope(schedule) {
     connectionIds = allowed.filter((id) => id !== userVoucherSystemService.UNTAGGED_CONNECTION_ID);
   }
 
-  return { visibleLocationCodes, connectionIds, includeUntaggedConnections };
+  return { visibility, connectionIds, includeUntaggedConnections };
 }
 
 /** Sinh noi dung bao cao (du lieu + file Excel dinh kem) cho 1 lich, DUNG LAI cac service bao cao
@@ -490,7 +490,7 @@ async function buildReportAttachment(schedule, scope) {
     ? parseConnectionIdsColumn(schedule.RedemptionUnitIds)
     : (schedule.RedemptionUnitId ? [schedule.RedemptionUnitId] : []);
   const extra = {
-    visibleLocationCodes: scope.visibleLocationCodes,
+    visibility: scope.visibility,
     companyId: schedule.CompanyId,
     redemptionUnitId: redemptionUnitIds.length ? redemptionUnitIds : null,
     connectionIds: scope.connectionIds,

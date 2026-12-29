@@ -876,6 +876,9 @@ async function redeemAndInsertGuarded({ user, transNum, voucherCode, precheck, c
   // duoc Location_GroupName. Gio tra theo CONG TY cua diem tieu dang quet (qua LocationsGroupId
   // admin tu gan o man "Don vi thu hoi") - null neu Cong ty chua duoc gan, giu nguyen hanh vi cu.
   const groupInfo = await locationService.getGroupInfoByLocationCode(user.locationsDetail);
+  // sql/055: chot cong ty tai thoi diem thu hoi, de sau nay chuyen diem sang cong ty khac khong lam
+  // doi doanh thu cu (xem reportSql.js).
+  const company = await locationService.getCompanyByLocationCode(user.locationsDetail);
 
   const syncVoucherCode = truncateForSync(resolveSyncCode(voucherCode, precheck), 'voucherCode', { voucherCode, transNum });
 
@@ -991,9 +994,11 @@ async function redeemAndInsertGuarded({ user, transNum, voucherCode, precheck, c
         .input('connectionId', sql.Int, connectionId || null)
         .input('connectionName', sql.NVarChar(100), redeemResult.connectionName || null)
         .input('expiryDate', sql.DateTime, toSafeDate(precheck.expiryDate))
+        .input('companyId', sql.Int, company ? company.companyId : null)
+        .input('companyName', sql.NVarChar(300), company ? company.companyName : null)
         .query(`
-          INSERT INTO dbo.VoucherRedemptionConnections (TransNum, ConnectionId, ConnectionName, ExpiryDate)
-          VALUES (@transNum, @connectionId, @connectionName, @expiryDate)
+          INSERT INTO dbo.VoucherRedemptionConnections (TransNum, ConnectionId, ConnectionName, ExpiryDate, CompanyId, CompanyName)
+          VALUES (@transNum, @connectionId, @connectionName, @expiryDate, @companyId, @companyName)
         `);
 
       // So hoa don (v3.80, TUY CHON): CUNG transaction voi 2 INSERT o tren, de nhat quan - chi

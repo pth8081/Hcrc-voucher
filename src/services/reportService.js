@@ -1,5 +1,6 @@
 const ExcelJS = require('exceljs');
 const { sql, getPool } = require('../config/db');
+const { REPORT_JOINS, COMPANY_NAME_SQL, buildVisibilityFilter } = require('../utils/reportSql');
 
 // Gioi han so dong toi da cho CHI TIET khi xuat Excel (cung muc voi MAX_EXPORT_ROWS trong
 // usedVoucherReportService.js) - bang Tong hop theo dia diem khong can gioi han vi so dong luon
@@ -27,33 +28,6 @@ function buildLocationCodeFilter(request, codes, column, prefix = 'locCode') {
   return ` AND LTRIM(RTRIM(${column})) IN (${placeholders.join(', ')})`;
 }
 
-/**
- * M8 (xem ghi chu chi tiet cung noi dung o summaryReportService.js/usedVoucherReportService.js):
- * anh xa Locations_Detail (chuoi tho trong VOUCHER_SYNC) sang Don vi thu hoi/Cong ty da dang ky,
- * uu tien dong DA co anh xa RedemptionUnits truoc khi chon dai dien cho 1 LocationCode bi trung.
- * Dung chung cho ca loc theo cong ty/diem thu hoi (muc nay) lan 3 ham liet ke bo loc o duoi.
- */
-const LOCATION_MAPPING_JOIN = `
-  LEFT JOIN (
-    SELECT id, LTRIM(RTRIM(LocationCode)) AS LocationCode,
-      ROW_NUMBER() OVER (
-        PARTITION BY LTRIM(RTRIM(LocationCode))
-        ORDER BY CASE WHEN EXISTS (SELECT 1 FROM dbo.RedemptionUnits ru0 WHERE ru0.LocationDetailId = d.id) THEN 0 ELSE 1 END, id
-      ) AS rn
-    FROM dbo.Locations_Detail d
-  ) ld ON ld.LocationCode = LTRIM(RTRIM(vs.Locations_Detail)) AND ld.rn = 1
-  LEFT JOIN dbo.RedemptionUnits ru ON ru.LocationDetailId = ld.id
-  LEFT JOIN dbo.RedemptionCompanies rc ON rc.Id = ru.CompanyId
-`;
-
-// VoucherRedemptionConnections: bang app tu tao, khoa theo TRANS_NUM, ghi lai HE THONG VOUCHER
-// (BRGmart/Fuji...) da xu ly 1 giao dich - xem sql/027_create_voucher_redemption_connections.sql.
-// LEFT JOIN (khong phai INNER) de khong lam mat cac dong CU (truoc khi co tinh nang nhieu he
-// thong) chua co ban ghi tuong ung, khi KHONG loc theo he thong.
-const VOUCHER_CONNECTION_JOIN = `
-  LEFT JOIN dbo.VoucherRedemptionConnections vrc ON vrc.TransNum = vs.TRANS_NUM
-`;
-
 // VoucherRedemptionInvoices: so hoa don TUY CHON nguoi dung tu go luc thu hoi (muc 18a, sql/039),
 // khoa theo TRANS_NUM - dung chung 1 kieu JOIN voi usedVoucherReportService.js. Chi can cho bang
 // CHI TIET (tung giao dich), khong dung cho bang Tong hop theo dia diem (da cong don theo dia
@@ -66,7 +40,7 @@ const VOUCHER_INVOICE_JOIN = `
  * Loc theo he thong voucher (connectionIds): null = khong loc (xem toan bo), [] = khong duoc
  * xem he thong nao (tai khoan bi khoa het quyen), [...] = chi xem dung cac Id do. Dung CA cho
  * loc tuy chon nguoi dung chon (1 phan tu) LAN cho gioi han quyen theo tai khoan (co the nhieu
- * phan tu) - xem report.controller.js#resolveConnectionFilter. Can VOUCHER_CONNECTION_JOIN
+ * phan tu) - xem report.controller.js#resolveConnectionFilter. Can REPORT_JOINS
  * (alias vrc) da co san trong cau truy van goi ham nay.
  *
  * M12 (loi that da bao cao): giao dich CU (truoc khi co tinh nang nhieu he thong voucher,
@@ -74,8 +48,8 @@ const VOUCHER_INVOICE_JOIN = `
  * Dieu kien "vrc.ConnectionId IN (...)" truoc day KHONG khop NULL - nen BAT KY tai khoan nao bi
  * gioi han he thong (ke ca admin, neu chinh tai khoan do bi gan gioi han) deu mat trang TOAN BO
  * du lieu cu nay trong ca 3 bao cao, dung y "LEFT JOIN de khong mat du lieu cu" (xem comment o
- * VOUCHER_CONNECTION_JOIN) chi dung duoc 1 nua (chi dung khi KHONG loc gi). Sua: coi du lieu CU
- * (chua tung duoc gan he thong nao) la LUON duoc xem, giong het cach LOCATION_MAPPING_JOIN da xu
+ * REPORT_JOINS) chi dung duoc 1 nua (chi dung khi KHONG loc gi). Sua: coi du lieu CU
+ * (chua tung duoc gan he thong nao) la LUON duoc xem, giong het cach REPORT_JOINS da xu
  * ly du lieu cu chua gan Cong ty/Diem thu hoi (hien "Chua gan cong ty" thay vi bi an mat).
  *
  * M13 (loi that da bao cao, phat sinh TU chinh ban sua M12 o tren): "NULL-tolerance" o tren CHI
@@ -124,7 +98,7 @@ function buildRedemptionUnitFilter(request, redemptionUnitId, inputPrefix) {
 
 /** Loc THEM theo cong ty/diem thu hoi/tai khoan thu hoi (tuy chon, bo qua neu khong truyen) -
  * dung chung cho ca 3 bao cao (doi soat, tong hop, danh sach voucher da su dung). Can
- * LOCATION_MAPPING_JOIN (alias ru/rc) da co san trong cau truy van goi ham nay, va bang chinh
+ * REPORT_JOINS (alias ru/rc) da co san trong cau truy van goi ham nay, va bang chinh
  * phai la VOUCHER_SYNC voi alias "vs" (cho vs.userid). */
 function buildExtraFilters(request, { companyId, redemptionUnitId, userId, connectionIds, includeUntaggedConnections }) {
   let filter = '';
@@ -147,7 +121,7 @@ function buildExtraFilters(request, { companyId, redemptionUnitId, userId, conne
  * Core system. Truoc day chi loc dung 1 ngay (tham so `date`) - doi sang khoang ngay theo yeu
  * cau nguoi dung, giong cach 2 bao cao con lai (tong hop, danh sach voucher da su dung) da lam.
  */
-async function dailyReconciliation({ fromDate, toDate, locationsDetail, visibleLocationCodes, companyId, redemptionUnitId, userId, connectionIds, includeUntaggedConnections, maxDetailRows }) {
+async function dailyReconciliation({ fromDate, toDate, locationsDetail, visibility, companyId, redemptionUnitId, userId, connectionIds, includeUntaggedConnections, maxDetailRows }) {
   const pool = await getPool();
   const request = pool.request();
   request.input('fromDate', sql.Date, fromDate).input('toDate', sql.Date, toDate);
@@ -156,21 +130,20 @@ async function dailyReconciliation({ fromDate, toDate, locationsDetail, visibleL
     request.input('locationsDetail', sql.NVarChar(100), locationsDetail);
     filter += ' AND vs.Locations_Detail = @locationsDetail';
   }
-  filter += buildLocationCodeFilter(request, visibleLocationCodes, 'vs.Locations_Detail');
+  filter += buildVisibilityFilter(request, visibility);
   filter += buildExtraFilters(request, { companyId, redemptionUnitId, userId, connectionIds, includeUntaggedConnections });
 
   const summary = await request.query(`
     SELECT
       vs.Locations_Group, vs.Location_GroupName, vs.Locations_Detail, vs.Location_DetailName,
-      MAX(rc.CompanyName) AS CompanyName,
+      ${COMPANY_NAME_SQL} AS CompanyName,
       MAX(ru.PartnerName) AS UnitName,
       COUNT(*) AS VoucherCount,
       SUM(vs.VALUE_AMT) AS TotalAmount
     FROM dbo.VOUCHER_SYNC vs
-    ${LOCATION_MAPPING_JOIN}
-    ${VOUCHER_CONNECTION_JOIN}
+    ${REPORT_JOINS}
     WHERE ${filter}
-    GROUP BY vs.Locations_Group, vs.Location_GroupName, vs.Locations_Detail, vs.Location_DetailName
+    GROUP BY vs.Locations_Group, vs.Location_GroupName, vs.Locations_Detail, vs.Location_DetailName, ${COMPANY_NAME_SQL}
     ORDER BY vs.Location_DetailName
   `);
 
@@ -181,7 +154,7 @@ async function dailyReconciliation({ fromDate, toDate, locationsDetail, visibleL
     detailRequest.input('locationsDetail', sql.NVarChar(100), locationsDetail);
     detailFilter += ' AND vs.Locations_Detail = @locationsDetail';
   }
-  detailFilter += buildLocationCodeFilter(detailRequest, visibleLocationCodes, 'vs.Locations_Detail');
+  detailFilter += buildVisibilityFilter(detailRequest, visibility);
   detailFilter += buildExtraFilters(detailRequest, { companyId, redemptionUnitId, userId, connectionIds, includeUntaggedConnections });
 
   const topClause = maxDetailRows ? 'TOP (@maxDetailRows)' : '';
@@ -195,11 +168,10 @@ async function dailyReconciliation({ fromDate, toDate, locationsDetail, visibleL
       vs.Id, vs.User_Name, vs.TRANS_NUM, vs.Voucher_Serial, vs.Voucher_Code,
       DATEADD(HOUR, -7, vs.Created_Date) AS Created_Date,
       vs.Status, vs.Locations_Group, vs.Location_GroupName, vs.Locations_Detail, vs.Location_DetailName,
-      rc.CompanyName, ru.PartnerName AS UnitName,
+      ${COMPANY_NAME_SQL} AS CompanyName, ru.PartnerName AS UnitName,
       vs.VALUE_AMT, vs.Sync, vrc.ConnectionName, vri.InvoiceNumber, vrc.ExpiryDate
     FROM dbo.VOUCHER_SYNC vs
-    ${LOCATION_MAPPING_JOIN}
-    ${VOUCHER_CONNECTION_JOIN}
+    ${REPORT_JOINS}
     ${VOUCHER_INVOICE_JOIN}
     WHERE ${detailFilter}
     ORDER BY vs.Created_Date DESC
@@ -217,16 +189,30 @@ async function dailyReconciliation({ fromDate, toDate, locationsDetail, visibleL
  * (null = khong gioi han, [] = khong thay gi, [...] = chi trong danh sach do), de 1 nhan vien
  * khong thay duoc trong dropdown nhung cong ty/diem tieu ma ho khong co quyen xem du lieu.
  */
-async function listFilterCompanies(visibleLocationCodes) {
+async function listFilterCompanies(visibility) {
   const pool = await getPool();
   const request = pool.request();
-  const filter = buildLocationCodeFilter(request, visibleLocationCodes, 'd.LocationCode');
+  // Gom ca cong ty CHI CON giao dich cu (moi diem da chuyen sang cong ty khac) - neu khong se khong
+  // con cach nao loc rieng doanh thu cu cua cong ty do.
+  let history = 'EXISTS (SELECT 1 FROM dbo.VoucherRedemptionConnections vrc WHERE vrc.CompanyId = rc.Id)';
+  if (visibility.codes !== null) {
+    history = visibility.companyIds.length
+      ? `rc.Id IN (${visibility.companyIds.map((id, i) => {
+          request.input(`company${i}`, sql.Int, id);
+          return `@company${i}`;
+        }).join(', ')})`
+      : '1 = 0';
+  }
+  const filter = buildLocationCodeFilter(request, visibility.codes, 'd.LocationCode');
   const result = await request.query(`
-    SELECT DISTINCT rc.Id, rc.CompanyName
-    FROM dbo.RedemptionUnits ru
-    INNER JOIN dbo.Locations_Detail d ON d.id = ru.LocationDetailId
-    INNER JOIN dbo.RedemptionCompanies rc ON rc.Id = ru.CompanyId
-    WHERE 1 = 1${filter}
+    SELECT rc.Id, rc.CompanyName
+    FROM dbo.RedemptionCompanies rc
+    WHERE ${history} OR EXISTS (
+      SELECT 1
+      FROM dbo.RedemptionUnits ru
+      INNER JOIN dbo.Locations_Detail d ON d.id = ru.LocationDetailId
+      WHERE ru.CompanyId = rc.Id${filter}
+    )
     ORDER BY rc.CompanyName
   `);
   return result.recordset;
