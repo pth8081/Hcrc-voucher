@@ -5,6 +5,8 @@ const locationService = require('./locationService');
 const userVoucherSystemService = require('./userVoucherSystemService');
 const apiConnectionService = require('./apiConnectionService');
 const criticalAlertService = require('./criticalAlertService');
+const redeemAttemptService = require('./redeemAttemptService');
+const logger = require('../utils/logger');
 const { generateTransNum } = require('../utils/transNum');
 const guessGuard = require('../utils/guessGuard');
 const redeemRateLimit = require('../utils/redeemRateLimit');
@@ -313,6 +315,8 @@ async function checkVoucher({ voucherCode, user, scanMethod, connectionId: reque
     const result = await coreVoucherService.checkVoucher(voucherCode, { connectionId });
     guessGuard.recordResult(user.userId, result.status === VOUCHER_STATUS.UNUSED || result.status === VOUCHER_STATUS.USED);
 
+    const attempt = await findChargedAttempt({ voucherCode, coreResult: result, connectionId, user });
+
     await logScan({
       user,
       voucherCode,
@@ -327,11 +331,23 @@ async function checkVoucher({ voucherCode, user, scanMethod, connectionId: reque
       connectionName: result.connectionName,
     });
 
+    if (attempt && attempt.isRecent) {
+      // Thu ngan quet lai thay vi bam "Thu lai": van cho vao danh sach de hoan tat lan truoc.
+      return {
+        canRedeem: true,
+        status: VOUCHER_STATUS.UNUSED,
+        voucherSerial: attempt.syncCode,
+        valueAmt: attempt.valueAmt,
+        expiryDate: attempt.expiryDate,
+        message: 'Core đã trừ voucher này ở lần thu hồi bị mất kết nối trước đó. Hãy bấm thu hồi để ghi nhận.',
+      };
+    }
+
     if (result.status === VOUCHER_STATUS.USED) {
       return {
         canRedeem: false,
         status: result.status,
-        message: 'Voucher nay da duoc su dung. Vui long quet ma voucher khac.',
+        message: attempt ? CHARGED_NOT_RECORDED_MESSAGE : 'Voucher nay da duoc su dung. Vui long quet ma voucher khac.',
       };
     }
 
@@ -419,10 +435,9 @@ async function checkVoucher({ voucherCode, user, scanMethod, connectionId: reque
  * Phan biet 2 loai that bai khi goi Core API danh dau tieu:
  * - Core PHAN HOI ro rang la khong cho tieu (vd voucher vua bi nguoi khac tieu truoc,
  *   het han...) -> TU CHOI thu hoi, khong luu gi ca. Day la loi nghiep vu that.
- * - KHONG GOI DUOC Core (mat mang, Core dang bao tri, timeout...) -> VAN cho thu hoi
- *   tai cho (vi da xac nhan UNUSED it giay truoc do), luu vao VOUCHER_SYNC voi Sync='N'
- *   de coi nhu "hang doi cho dong bo", job tu dong (syncRetryService) se gui lai sau.
- *   Day la loi ha tang, khong nen lam gian doan giao dich thuc te voi khach hang.
+ * - Core KHONG xac nhan (mat mang, Core dang bao tri, timeout...) -> KHONG ghi nhan gi, bao loi de
+ *   thu ngan bam lai cho den khi duoc (v4.29, theo yeu cau nguoi dung - truoc day van cho thu hoi
+ *   voi Sync='N' roi gui lai sau). Xem redeemOnCore() ve truong hop Core DA tru nhung mat phan hoi.
  *
  * QUAN TRONG (chong 2 nguoi quet trung ma gan nhu cung luc): lay khoa sp_getapplock TRUOC
  * khi goi Core, giu khoa xuyen suot ca lenh goi Core LAN ghi VOUCHER_SYNC, chi nha khoa khi
@@ -488,6 +503,92 @@ async function reportUnrecorded({ err, voucherCode, transNum, user, scanMethod, 
   return critErr;
 }
 
+// Core CO tra loi nhung vi ly do tam thoi/cau hinh (sai API key, bi gioi han toc do...), chua tru voucher.
+const TEMPORARY_HTTP_STATUSES = [401, 403, 408, 429];
+// Loi xay ra TRUOC khi lenh toi duoc Core -> chac chan Core chua tru.
+const NOT_SENT_CODES = ['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH'];
+
+const CORE_UNAVAILABLE_STATUS = 'CORE_UNAVAILABLE';
+const CORE_UNAVAILABLE_MESSAGE = 'Mất kết nối với hệ thống voucher. Voucher CHƯA được ghi nhận - hãy bấm "Thử lại".';
+const CHARGED_NOT_RECORDED_MESSAGE = 'Core đã trừ voucher này ở lần thu hồi bị mất kết nối trước đó nhưng hệ thống chưa ghi nhận. Vui lòng báo quản trị viên để đối soát.';
+
+function neverReachedCore(err) {
+  for (let e = err; e; e = e.cause) {
+    if (e.blockedBySsrfGuard || NOT_SENT_CODES.includes(e.code)) return true;
+  }
+  return false;
+}
+
+/** Core bao "da dung" - co phai do CHINH lan gui bi mat ket noi truoc do o diem nay khong? Core ghi ro
+ * da tieu tai cua hang (usedAtStoreDate) thi chac chan khong phai. */
+async function findChargedAttempt({ voucherCode, coreResult, connectionId, user }) {
+  if (coreResult.status !== VOUCHER_STATUS.USED || coreResult.usedAtStoreDate) return null;
+  return redeemAttemptService.findOpenAttempt({ voucherCode, syncCode: resolveSyncCode(voucherCode, coreResult), connectionId, user });
+}
+
+/**
+ * Gui lenh tru cho Core, chi tra ve success khi Core XAC NHAN da tru. Mat ket noi giua chung thi Core co
+ * the da tru roi ma app khong nhan duoc tra loi, nen:
+ *  1. Hoi lai Core ngay: vua CHUA dung ma gio DA dung -> chinh lenh nay da tru, coi nhu thanh cong.
+ *  2. Khong hoi duoc/van chua dung -> luu lai lan gui nay (redeemAttemptService) de lan bam "Thu lai" sau
+ *     nhan ra, va tra ve coreUnavailable - noi goi KHONG duoc ghi nhan thu hoi.
+ */
+async function redeemOnCore({ voucherCode, syncCode, user, transNum, precheck, connectionId }) {
+  let result = null;
+  let callError = null;
+  try {
+    result = await coreVoucherService.redeemVoucher(voucherCode, {
+      username: user.username,
+      locationsGroup: user.locationsGroup,
+      locationsDetail: user.locationsDetail,
+      transNum,
+      connectionId,
+    });
+  } catch (err) {
+    callError = err;
+  }
+
+  const confirmed = (note) => ({
+    success: true,
+    status: 'REDEEMED',
+    transRef: null,
+    redeemedAt: new Date().toISOString(),
+    connectionName: precheck.connectionName,
+    message: note,
+  });
+
+  if (result) {
+    if (result.success) return result;
+    if (TEMPORARY_HTTP_STATUSES.includes(result.httpStatus)) {
+      return { success: false, coreUnavailable: true, message: result.message };
+    }
+    // Lan gui truoc den Core cham, xong dung luc lan nay dang gui.
+    const attempt = await findChargedAttempt({ voucherCode, coreResult: result, connectionId, user });
+    return attempt && attempt.isRecent ? confirmed('Core da tru o lan gui truoc bi mat ket noi') : result;
+  }
+
+  const unavailable = { success: false, coreUnavailable: true, coreDown: callError.coreUnreachable !== false, message: callError.message };
+  if (neverReachedCore(callError)) return unavailable;
+
+  try {
+    const after = await coreVoucherService.checkVoucher(voucherCode, { connectionId });
+    unavailable.coreDown = false;
+    if (after.status === VOUCHER_STATUS.USED) {
+      return after.usedAtStoreDate
+        ? { success: false, status: VOUCHER_STATUS.USED, message: 'Voucher vừa được sử dụng tại cửa hàng khác. Vui lòng quét mã khác.' }
+        : confirmed('Mat phan hoi luc gui lenh, hoi lai thi Core xac nhan da tru');
+    }
+  } catch (err) {
+    // Van mat ket noi - luu lai lan gui o duoi.
+  }
+  try {
+    await redeemAttemptService.saveAttempt({ transNum, voucherCode, syncCode, connectionId, user, precheck, errorMessage: callError.message });
+  } catch (err) {
+    logger.error({ err, voucherCode, transNum }, 'Khong luu duoc lan thu hoi chua ro ket qua');
+  }
+  return unavailable;
+}
+
 /**
  * Phan "loi" thuc su cua redeemVoucher() - xu ly DUNG 1 ma voucher, KHONG tu khoa
  * (withUserScanLock)/KHONG tu kiem tra guessGuard/redeemRateLimit o day. Tach rieng de
@@ -526,10 +627,33 @@ async function redeemOneVoucher({ voucherCode, user, scanMethod, clientIp, conne
     // Kiem tra lai ngay truoc khi tieu de tranh doi tac bam xac nhan sau khi da co nguoi khac tieu truoc.
     // Buoc nay BAT BUOC phai goi duoc Core (khong co no thi khong biet voucher con hop le hay khong),
     // nen loi ket noi o day van chan giao dich nhu cu, KHONG dua vao hang doi.
-    const precheck = await coreVoucherService.checkVoucher(voucherCode, { connectionId });
+    let precheck;
+    try {
+      precheck = await coreVoucherService.checkVoucher(voucherCode, { connectionId });
+    } catch (err) {
+      if (err.coreUnreachable === undefined) throw err; // khong phai loi goi Core (vd he thong voucher bi khoa)
+      await logScan({
+        user,
+        voucherCode,
+        scanMethod,
+        action: 'REDEEM',
+        resultStatus: CORE_UNAVAILABLE_STATUS,
+        clientIp,
+        message: `Khong thu hoi: khong hoi duoc trang thai voucher tren Core (${err.message})`,
+      });
+      return { success: false, status: CORE_UNAVAILABLE_STATUS, retryable: true, coreDown: err.coreUnreachable, message: CORE_UNAVAILABLE_MESSAGE };
+    }
     guessGuard.recordResult(user.userId, precheck.status === VOUCHER_STATUS.UNUSED || precheck.status === VOUCHER_STATUS.USED);
 
-    if (precheck.status !== VOUCHER_STATUS.UNUSED) {
+    // Thu lai sau lan mat ket noi: Core da tru tu lan truoc, chi con phai ghi nhan.
+    const attempt = await findChargedAttempt({ voucherCode, coreResult: precheck, connectionId, user });
+    const resumed = attempt && attempt.isRecent ? attempt : null;
+    if (resumed) {
+      precheck = { ...precheck, voucherSerial: resumed.syncCode, valueAmt: resumed.valueAmt, expiryDate: resumed.expiryDate };
+    }
+
+    if (precheck.status !== VOUCHER_STATUS.UNUSED && !resumed) {
+      const retryable = TEMPORARY_HTTP_STATUSES.includes(precheck.httpStatus);
       await logScan({
         user,
         voucherCode,
@@ -543,17 +667,18 @@ async function redeemOneVoucher({ voucherCode, user, scanMethod, clientIp, conne
       return {
         success: false,
         status: precheck.status,
+        retryable,
         // C3: uu tien ly do THAT tu Core (vd thong bao 429 "dang gioi han, cho X giay") thay vi
         // luon ghi co dinh "da doi trang thai" - sai lech neu ly do that khac (gioi han goi, Core
         // tra ve loi khac...), dung lai thong bao cu chi khi Core khong cho biet ly do gi ca.
-        message: precheck.message || 'Voucher da doi trang thai, vui long quet lai truoc khi thu hoi.',
+        message: attempt ? CHARGED_NOT_RECORDED_MESSAGE : precheck.message || 'Voucher da doi trang thai, vui long quet lai truoc khi thu hoi.',
       };
     }
 
     // Core bao UNUSED nhung kiem tra DOC LAP tai app phat hien da qua han - xem ghi chu chi tiet
     // o checkVoucher()/isExpiredByDate(). Chan o day la lop phong ho THEM (ngoai buoc da chan o
     // checkVoucher()), phong truong hop goi thang API thu hoi ma bo qua buoc kiem tra tren giao dien.
-    if (isExpiredByDate(precheck.expiryDate)) {
+    if (!resumed && isExpiredByDate(precheck.expiryDate)) {
       await logScan({
         user,
         voucherCode,
@@ -573,7 +698,7 @@ async function redeemOneVoucher({ voucherCode, user, scanMethod, clientIp, conne
       };
     }
 
-    const incomplete = describeIncompleteCoreData(voucherCode, precheck);
+    const incomplete = resumed ? null : describeIncompleteCoreData(voucherCode, precheck);
     if (incomplete) {
       await logScan({
         user,
@@ -589,14 +714,24 @@ async function redeemOneVoucher({ voucherCode, user, scanMethod, clientIp, conne
       return { success: false, status: INCOMPLETE_DATA_STATUS, message: INCOMPLETE_DATA_MESSAGE };
     }
 
-    const transNum = generateTransNum();
+    // Dung lai ma giao dich da gui cho Core o lan truoc, de 2 ben doi chieu duoc.
+    const transNum = resumed ? resumed.transNum : generateTransNum();
+    const callCore = resumed
+      ? async () => ({
+          success: true,
+          status: 'REDEEMED',
+          transRef: null,
+          redeemedAt: new Date().toISOString(),
+          connectionName: precheck.connectionName,
+          message: 'Core da tru o lan gui truoc bi mat ket noi, ghi nhan khi thu lai',
+        })
+      : (syncCode) => redeemOnCore({ voucherCode, syncCode, user, transNum, precheck, connectionId });
 
     let outcome;
     try {
-      outcome = await redeemAndInsertGuarded({ user, transNum, voucherCode, precheck, connectionId, invoiceNumber });
+      outcome = await redeemAndInsertGuarded({ user, transNum, voucherCode, precheck, connectionId, invoiceNumber, callCore });
     } catch (err) {
-      // C1: neu Core DA XAC NHAN thu hoi thanh cong (khong phai do Core loi ket noi - truong hop
-      // do da duoc gan pendingSync=true va van ghi DB binh thuong) nhung buoc ghi VOUCHER_SYNC
+      // C1: neu Core DA XAC NHAN thu hoi thanh cong nhung buoc ghi VOUCHER_SYNC
       // van that bai vi ly do khac (het gio cho khoa, tran so valueAmt, mat ket noi DB giua
       // chung...), day la 1 giao dich CO THAT nhung co nguy co mat dau vet hoan toan - PHAI ghi
       // canh bao muc CRITICAL de quan tri doi soat thu cong, KHONG duoc de loi troi qua am tham.
@@ -624,25 +759,28 @@ async function redeemOneVoucher({ voucherCode, user, scanMethod, clientIp, conne
       };
     }
 
-    if (!outcome.pendingSync && !outcome.redeemResult.success) {
+    const { redeemResult } = outcome;
+    if (!redeemResult.success) {
+      const { coreUnavailable } = redeemResult;
       await logScan({
         user,
         voucherCode,
         scanMethod,
         action: 'REDEEM',
-        resultStatus: outcome.redeemResult.status || 'ERROR',
+        resultStatus: coreUnavailable ? CORE_UNAVAILABLE_STATUS : redeemResult.status || 'ERROR',
         clientIp,
-        message: outcome.redeemResult.message,
+        message: coreUnavailable ? `Chua ghi nhan, cho thu lai: Core khong xac nhan lenh tru (${redeemResult.message}), transNum=${transNum}` : redeemResult.message,
         connectionName: precheck.connectionName,
       });
+      if (coreUnavailable) {
+        return { success: false, status: CORE_UNAVAILABLE_STATUS, retryable: true, coreDown: !!redeemResult.coreDown, message: CORE_UNAVAILABLE_MESSAGE };
+      }
       return {
         success: false,
-        status: outcome.redeemResult.status,
-        message: outcome.redeemResult.message || 'Thu hoi voucher that bai, vui long quet ma khac.',
+        status: redeemResult.status,
+        message: redeemResult.message || 'Thu hoi voucher that bai, vui long quet ma khac.',
       };
     }
-
-    const { pendingSync, redeemResult, syncErrorMessage } = outcome;
 
     // M19: CHI dem lan THU HOI THAT SU THANH CONG (toi day la chac chan thanh cong - duplicate/
     // that bai da return som o tren) vao bo dem gioi han toc do (redeemRateLimit.js) - khong tinh
@@ -654,11 +792,9 @@ async function redeemOneVoucher({ voucherCode, user, scanMethod, clientIp, conne
       proName: SYNC_PROC_NAME,
       pKey: transNum,
       uniqueIdGroup: voucherCode,
-      status: pendingSync ? 'PENDING' : 'SUCCESS',
-      message: pendingSync
-        ? `Khong ket noi duoc Core API luc thu hoi, da dua vao hang doi dong bo: ${syncErrorMessage}`
-        : 'Da bao Core API thu hoi thanh cong (dong bo ngay)',
-      syncRecord: pendingSync ? 0 : 1,
+      status: 'SUCCESS',
+      message: 'Da bao Core API thu hoi thanh cong (dong bo ngay)',
+      syncRecord: 1,
     });
 
     await logScan({
@@ -666,19 +802,16 @@ async function redeemOneVoucher({ voucherCode, user, scanMethod, clientIp, conne
       voucherCode,
       scanMethod,
       action: 'REDEEM',
-      resultStatus: pendingSync ? 'REDEEMED_PENDING_SYNC' : 'REDEEMED',
+      resultStatus: 'REDEEMED',
       valueAmt: precheck.valueAmt,
       clientIp,
-      message: pendingSync
-        ? 'Da thu hoi tai cho, dang cho dong bo lai voi he thong trung tam'
-        : redeemResult.message,
+      message: redeemResult.message,
       connectionName: precheck.connectionName,
     });
 
     return {
       success: true,
-      status: pendingSync ? 'REDEEMED_PENDING_SYNC' : 'REDEEMED',
-      pendingSync,
+      status: 'REDEEMED',
       transNum,
       valueAmt: precheck.valueAmt,
       redeemedAt: redeemResult.redeemedAt,
@@ -703,7 +836,9 @@ const MAX_BATCH_SIZE = 20;
  * khong the hoan tac (Core khong co API "huy thu hoi") - nen xu ly theo kieu "tiep tuc du co
  * loi": 1 ma loi (da bi tieu truoc, mat mang...) CHI lam ma do that bai, KHONG dung ca lo, cac ma
  * con lai van duoc xu ly binh thuong. Tra ve ket qua RIENG cho TUNG ma (voucherCode, success,
- * status, message...) de giao dien tu tinh lai tong THUC THU (chi tinh ma success/pendingSync).
+ * status, message...) de giao dien tu tinh lai tong THUC THU (chi tinh ma success). `retryable` = chua ghi
+ * nhan vi Core khong xac nhan, thu ngan bam "Thu lai" duoc. Rieng khi mat han ket noi Core thi dung goi
+ * tiep cac ma con lai (moi ma se cho het timeout), tra ve retryable ngay (v4.29).
  *
  * Kiem tra lai guessGuard/redeemRateLimit TRUOC MOI ma (khong chi 1 lan dau) - neu 1 trong 2 co
  * che nay kich hoat GIUA chung lo (vd lo 20 ma dung dung nguong toc do, hoac qua nhieu ma khong
@@ -757,8 +892,13 @@ async function redeemVoucherBatch({ voucherCodes, user, scanMethod, clientIp, co
   return withUserScanLock(user.userId, async () => {
     const results = [];
     let skipRemaining = null;
+    let isCoreDown = false;
 
     for (const voucherCode of codes) {
+      if (isCoreDown) {
+        results.push({ voucherCode, success: false, status: CORE_UNAVAILABLE_STATUS, retryable: true, message: CORE_UNAVAILABLE_MESSAGE });
+        continue;
+      }
       if (skipRemaining) {
         results.push({ voucherCode, success: false, status: 'SKIPPED', message: skipRemaining });
         continue;
@@ -774,13 +914,14 @@ async function redeemVoucherBatch({ voucherCodes, user, scanMethod, clientIp, co
       }
 
       try {
-        const outcome = await redeemOneVoucher({ voucherCode, user, scanMethod, clientIp, connectionId, invoiceNumber });
+        const { coreDown, ...outcome } = await redeemOneVoucher({ voucherCode, user, scanMethod, clientIp, connectionId, invoiceNumber });
+        isCoreDown = !!coreDown;
         results.push({ voucherCode, ...outcome });
       } catch (err) {
         // Boc loi tung ma rieng le (ke ca loi CRITICAL "Core da xac nhan nhung ghi DB that bai" -
         // da duoc ghi canh bao/log day du BEN TRONG redeemOneVoucher/redeemAndInsertGuarded truoc
         // khi throw) - KHONG de 1 ma loi lam sap ca response, cac ma con lai van duoc xu ly tiep.
-        results.push({ voucherCode, success: false, status: 'ERROR', message: err.publicMessage || err.message });
+        results.push({ voucherCode, success: false, status: 'ERROR', retryable: !!err.retryable, message: err.publicMessage || err.message });
       }
     }
 
@@ -921,7 +1062,7 @@ async function testRedeemVoucher({ voucherCode, user, clientIp, connection, call
 
   let outcome;
   try {
-    outcome = await redeemAndInsertGuarded({ user, transNum, voucherCode, precheck, connectionId: connection.id, testRedeem });
+    outcome = await redeemAndInsertGuarded({ user, transNum, voucherCode, precheck, connectionId: connection.id, callCore: testRedeem, isTest: true });
   } catch (err) {
     if (err.coreConfirmedSuccess) {
       throw await reportUnrecorded({ err, voucherCode, transNum, user, scanMethod: TEST_SCAN_METHOD, clientIp, precheck });
@@ -955,21 +1096,22 @@ async function testRedeemVoucher({ voucherCode, user, clientIp, connection, call
  * Tra ve:
  *  - { duplicate: true } neu da co ban ghi VOUCHER_SYNC khac cho ma nay (phat hien ben trong
  *    khoa, truoc khi goi Core - tranh goi Core mot cach thua thai khi da chac chan trung).
- *  - { duplicate: false, pendingSync, redeemResult, syncErrorMessage } cho moi truong hop con
- *    lai (thanh cong, cho dong bo, hoac Core tu choi nghiep vu - redeemVoucher() o tren tu
- *    doc outcome.redeemResult.success de biet co ghi DB hay khong).
+ *  - { duplicate: false, redeemResult } cho moi truong hop con lai. CHI ghi VOUCHER_SYNC khi
+ *    redeemResult.success = true, tuc Core da xac nhan tru.
+ *
+ * `callCore(syncCode)` gui lenh tru (hoac nhan ra lan truoc da tru) va KHONG duoc nem loi ket noi.
  *
  * Neu buoc INSERT that bai SAU KHI Core da xac nhan thanh cong that su (khong phai do bat
  * loi ket noi Core), loi nem ra duoc gan them err.coreConfirmedSuccess=true de ham goi (C1)
  * biet day la 1 giao dich CO THAT can canh bao khan, khong phai loi thong thuong.
  */
-async function redeemAndInsertGuarded({ user, transNum, voucherCode, precheck, connectionId, invoiceNumber, testRedeem = null }) {
+async function redeemAndInsertGuarded({ user, transNum, voucherCode, precheck, connectionId, invoiceNumber, callCore, isTest = false }) {
   const pool = await getPool();
   // Test tu man "Ket noi API" (xem testRedeemVoucher): khong tinh cho diem/cong ty nao, du tai khoan
   // quan tri co dang gan diem - de khong lan vao doanh thu that cua diem do.
-  const locationCode = testRedeem ? null : user.locationsDetail;
+  const locationCode = isTest ? null : user.locationsDetail;
   // Location_DetailName: tra ten theo LocationCode (Locations_Detail co cot ma ro rang de doi chieu).
-  const locationDetailName = testRedeem ? TEST_LOCATION_NAME : await locationService.getDetailNameByCode(locationCode);
+  const locationDetailName = isTest ? TEST_LOCATION_NAME : await locationService.getDetailNameByCode(locationCode);
   // sql/054 (theo yeu cau nguoi dung): Locations_Group/Location_GroupName - TRUOC DAY lay tu
   // Users.Locations_Group (luon rong, khong co o nhap o man "Tai khoan") va KHONG BAO GIO dien
   // duoc Location_GroupName. Gio tra theo CONG TY cua diem tieu dang quet (qua LocationsGroupId
@@ -985,8 +1127,6 @@ async function redeemAndInsertGuarded({ user, transNum, voucherCode, precheck, c
   await transaction.begin();
 
   let redeemResult = null;
-  let pendingSync = false;
-  let syncErrorMessage = null;
 
   try {
     // Gioi han thoi gian cho khoa lon hon timeout goi Core (mac dinh 8s, xem CORE_API_TIMEOUT_MS)
@@ -1001,7 +1141,11 @@ async function redeemAndInsertGuarded({ user, transNum, voucherCode, precheck, c
         SELECT @lockResult AS lockResult;
       `);
     if ((lockResult.recordset[0] || {}).lockResult < 0) {
-      throw new Error('Khong lay duoc khoa xu ly voucher (dang co request khac xu ly cung ma nay), vui long thu lai.');
+      const lockErr = new Error('Khong lay duoc khoa xu ly voucher (dang co request khac xu ly cung ma nay)');
+      lockErr.statusCode = 409;
+      lockErr.publicMessage = 'Voucher này đang được xử lý ở một yêu cầu khác. Hãy bấm "Thử lại" sau ít giây.';
+      lockErr.retryable = true;
+      throw lockErr;
     }
 
     // Doi chieu trung ma PHAI dung CUNG 1 gia tri se duoc GHI vao Voucher_Code o duoi (xem
@@ -1023,29 +1167,12 @@ async function redeemAndInsertGuarded({ user, transNum, voucherCode, precheck, c
 
     // Goi Core NGAY TRONG khoa (H5) - request thu 2 cung ma se cho o buoc lay khoa phia tren,
     // khong bao gio goi Core dong thoi voi request nay.
-    try {
-      redeemResult = testRedeem ? await testRedeem(transNum) : await coreVoucherService.redeemVoucher(voucherCode, {
-        username: user.username,
-        locationsGroup: user.locationsGroup,
-        locationsDetail: user.locationsDetail,
-        transNum,
-        connectionId,
-      });
-    } catch (err) {
-      pendingSync = true;
-      // H7: neu Core THAT SU co phan hoi (chi la xu ly loi, vd sai cau hinh mapping) thay vi
-      // hoan toan khong ket noi duoc, ghi ro trong message de admin kiem tra dung huong (cau
-      // hinh ket noi) thay vi tuong nham la su co mang tam thoi.
-      syncErrorMessage = err.coreUnreachable === false
-        ? `${err.message} (Core CO PHAN HOI nhung khong xu ly duoc - kiem tra lai cau hinh ket noi/mapping, khong chi la su co mang)`
-        : err.message;
-      redeemResult = { success: true, status: 'REDEEMED', transRef: null, redeemedAt: new Date().toISOString() };
-    }
+    redeemResult = await callCore(syncVoucherCode);
 
-    if (!pendingSync && !redeemResult.success) {
-      // Core tu choi nghiep vu that su - khong ghi gi ca.
+    if (!redeemResult.success) {
+      // Core tu choi, hoac khong xac nhan (mat ket noi) - khong ghi nhan gi ca.
       await transaction.rollback();
-      return { duplicate: false, pendingSync, redeemResult, syncErrorMessage };
+      return { duplicate: false, redeemResult };
     }
 
     const safeValueAmt = sanitizeValueAmt(precheck.valueAmt, { voucherCode, transNum });
@@ -1065,7 +1192,7 @@ async function redeemAndInsertGuarded({ user, transNum, voucherCode, precheck, c
         .input('locationsDetail', sql.NVarChar(VOUCHER_SYNC_REAL_WIDTH.locationsDetail), truncateForSync(locationCode, 'locationsDetail', { voucherCode, transNum }))
         .input('locationDetailName', sql.NVarChar(VOUCHER_SYNC_REAL_WIDTH.locationDetailName), truncateForSync(locationDetailName, 'locationDetailName', { voucherCode, transNum, allowNull: true }))
         .input('valueAmt', sql.Numeric(18, 2), safeValueAmt)
-        .input('sync', sql.NVarChar(2), pendingSync ? 'N' : 'Y')
+        .input('sync', sql.NVarChar(2), 'Y')
         .query(`
           INSERT INTO dbo.VOUCHER_SYNC
             (userid, User_Name, TRANS_NUM, Voucher_Serial, Voucher_Code, Created_Date,
@@ -1113,18 +1240,24 @@ async function redeemAndInsertGuarded({ user, transNum, voucherCode, precheck, c
             VALUES (@transNum, @invoiceNumber)
           `);
       }
+
+      await transaction
+        .request()
+        .input('syncCode', sql.NVarChar(24), syncVoucherCode)
+        .query(`
+          UPDATE dbo.VoucherRedeemAttempts SET Status = 'RECORDED', ResolvedDate = GETDATE()
+          WHERE SyncCode = @syncCode AND Status IN ('PENDING', 'CHARGED')
+        `);
+      await transaction.commit();
     } catch (insertErr) {
-      // C1: Core CO THE da xac nhan that su (khong phai qua nhanh "pendingSync" do loi ket
-      // noi) nhung ghi DB van that bai - danh dau ro de ham goi biet day la giao dich CO THAT.
-      if (!pendingSync && redeemResult.success) {
-        insertErr.coreConfirmedSuccess = true;
-        insertErr.coreTransRef = redeemResult.transRef;
-      }
+      // C1: Core da xac nhan that su nhung ghi DB that bai - danh dau ro de ham goi biet day la
+      // giao dich CO THAT.
+      insertErr.coreConfirmedSuccess = true;
+      insertErr.coreTransRef = redeemResult.transRef;
       throw insertErr;
     }
 
-    await transaction.commit();
-    return { duplicate: false, pendingSync, redeemResult, syncErrorMessage };
+    return { duplicate: false, redeemResult };
   } catch (err) {
     try {
       await transaction.rollback();

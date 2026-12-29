@@ -45,9 +45,14 @@ const invoiceResultLine = document.getElementById('invoiceResultLine');
 const batchResultList = document.getElementById('batchResultList');
 const batchGrandTotal = document.getElementById('batchGrandTotal');
 const batchContinueBtn = document.getElementById('batchContinueBtn');
+const batchRetryBtn = document.getElementById('batchRetryBtn');
+const batchRetryNotice = document.getElementById('batchRetryNotice');
 
 const MAX_BATCH_SIZE = 20; // khop voi gioi han server (voucherService.js#MAX_BATCH_SIZE)
 let batchItems = []; // { voucherCode, valueAmt, voucherSerial }
+// Lan thu hoi dang hien ket qua: { results, invoiceNumber, connectionId, connectionName, scanMethod }.
+// Giu lai de "Thu lai" gui DUNG he thong/so hoa don cu, du nguoi dung da doi o chon tren man hinh.
+let lastBatch = null;
 
 // Chi chap nhan du lieu quet (may quet HID hoac camera), khong cho phep go tay/dan/keo-tha.
 // May quet HID gia lap ban phim that nen khong the chan bang thuoc tinh readonly - thay vao do
@@ -89,7 +94,10 @@ checkScanEligibility();
 
 batchClearBtn.addEventListener('click', clearBatchList);
 batchRedeemAllBtn.addEventListener('click', openRedeemConfirm);
+batchRetryBtn.addEventListener('click', retryUnconfirmed);
+
 batchContinueBtn.addEventListener('click', () => {
+  lastBatch = null;
   batchItems = [];
   renderBatchList();
   invoiceNumberInput.value = '';
@@ -280,6 +288,12 @@ function hideManualBlockedHint() {
 }
 
 async function runCheck(voucherCode) {
+  const waiting = retryableResults().length;
+  if (waiting) {
+    showToast(`Còn ${waiting} voucher chưa thu hồi được - bấm "Thử lại" hoặc "Bỏ qua" trước khi quét mã mới.`);
+    focusInput();
+    return;
+  }
   try {
     voucherInput.disabled = true;
     cameraBtn.disabled = true;
@@ -316,7 +330,7 @@ function addToBatchList(voucherCode, data) {
   batchItems.push({ voucherCode, valueAmt: data.valueAmt, voucherSerial: data.voucherSerial });
   batchListCard.classList.remove('hidden');
   renderBatchList();
-  showToast(`Đã thêm ${voucherCode} vào danh sách (${batchItems.length} voucher)`);
+  showToast(data.message || `Đã thêm ${voucherCode} vào danh sách (${batchItems.length} voucher)`);
 }
 
 function removeBatchItem(voucherCode) {
@@ -418,29 +432,22 @@ confirmRedeemNoBtn.addEventListener('click', () => {
 });
 
 async function confirmRedeem() {
-  const codes = batchItems.map((it) => it.voucherCode);
-  const invoiceNumber = invoiceNumberInput.value.trim() || null;
+  const batch = {
+    results: [],
+    invoiceNumber: invoiceNumberInput.value.trim() || null,
+    connectionId: selectedConnectionId,
+    connectionName: selectedConnectionName,
+    scanMethod: lastScanMethod,
+  };
+  const amounts = new Map(batchItems.map((it) => [it.voucherCode, it.valueAmt]));
   batchRedeemAllBtn.disabled = true;
   batchClearBtn.disabled = true;
   try {
-    const results = await apiFetch('/vouchers/redeem-batch', {
-      method: 'POST',
-      body: JSON.stringify({ voucherCodes: codes, scanMethod: lastScanMethod, connectionId: selectedConnectionId, invoiceNumber }),
-    });
-    renderBatchResult(results, invoiceNumber);
-    results.forEach((r) => {
-      if (r.success) {
-        addRecentRow({
-          time: new Date(),
-          voucherCode: r.voucherCode,
-          connectionName: r.connectionName || selectedConnectionName,
-          valueAmt: r.valueAmt,
-          transNum: r.transNum,
-          pendingSync: r.pendingSync,
-          invoiceNumber,
-        });
-      }
-    });
+    const results = await submitRedeem(batch, [...amounts.keys()]);
+    // Ma chua thu hoi duoc thi server khong tra menh gia - lay lai tu luc quet de thu ngan doi chieu.
+    batch.results = results.map((r) => ({ ...r, valueAmt: r.valueAmt ?? amounts.get(r.voucherCode) }));
+    lastBatch = batch;
+    renderBatchResult();
     batchItems = [];
     invoiceNumberInput.value = '';
     batchListCard.classList.add('hidden');
@@ -452,22 +459,84 @@ async function confirmRedeem() {
   }
 }
 
-/** Ket qua thu hoi hang loat: moi ma co ket qua RIENG (thanh cong/cho dong bo/that bai), tong
- * "THUC THU" o cuoi chi tinh ma thanh cong + dang cho dong bo (KHONG tinh ma that bai) - xem
- * ghi chu voucherService.js#redeemVoucherBatch ve ly do khong the "tat ca hoac khong gi ca". */
-function renderBatchResult(results, invoiceNumber) {
+async function submitRedeem(batch, voucherCodes) {
+  const results = await apiFetch('/vouchers/redeem-batch', {
+    method: 'POST',
+    body: JSON.stringify({
+      voucherCodes,
+      scanMethod: batch.scanMethod,
+      connectionId: batch.connectionId,
+      invoiceNumber: batch.invoiceNumber,
+    }),
+  });
+  results.forEach((r) => {
+    if (r.success) {
+      addRecentRow({
+        time: new Date(),
+        voucherCode: r.voucherCode,
+        connectionName: r.connectionName || batch.connectionName,
+        valueAmt: r.valueAmt,
+        transNum: r.transNum,
+        invoiceNumber: batch.invoiceNumber,
+      });
+    }
+  });
+  return results;
+}
+
+/** Voucher CHUA ghi nhan vi Core khong xac nhan - thu ngan bam lai duoc cho den khi thanh cong. */
+function retryableResults() {
+  return lastBatch ? lastBatch.results.filter((r) => !r.success && r.retryable) : [];
+}
+
+async function retryUnconfirmed() {
+  const batch = lastBatch;
+  const codes = retryableResults().map((r) => r.voucherCode);
+  if (!codes.length) return;
+  batchRetryBtn.disabled = true;
+  batchContinueBtn.disabled = true;
+  batchRetryBtn.textContent = 'Đang thử lại...';
+  try {
+    const retried = new Map((await submitRedeem(batch, codes)).map((r) => [r.voucherCode, r]));
+    batch.results = batch.results.map((old) => {
+      const r = retried.get(old.voucherCode);
+      return r ? { ...r, valueAmt: r.valueAmt ?? old.valueAmt } : old;
+    });
+    if (retryableResults().length) showToast('Vẫn chưa kết nối được với hệ thống voucher. Vui lòng thử lại sau ít giây.');
+  } catch (err) {
+    showToast(err.message);
+  } finally {
+    batchRetryBtn.disabled = false;
+    batchContinueBtn.disabled = false;
+    renderBatchResult();
+  }
+}
+
+/** Ket qua thu hoi hang loat: moi ma co ket qua RIENG (thanh cong/chua thu hoi/that bai), tong
+ * "THUC THU" o cuoi CHI tinh ma thanh cong - xem ghi chu voucherService.js#redeemVoucherBatch ve ly
+ * do khong the "tat ca hoac khong gi ca". */
+function renderBatchResult() {
+  const { results, invoiceNumber } = lastBatch;
   batchResultCard.classList.remove('hidden');
-  const success = results.filter((r) => r.success && !r.pendingSync);
-  const pending = results.filter((r) => r.success && r.pendingSync);
-  const fail = results.filter((r) => !r.success);
+  const success = results.filter((r) => r.success);
+  const waiting = retryableResults();
+  const failCount = results.length - success.length - waiting.length;
 
   batchSummaryGrid.innerHTML = `
-    <div class="summary-tile tile-success"><div class="num">${success.length + pending.length}</div><div class="lbl">Thành công</div></div>
-    <div class="summary-tile tile-pending"><div class="num">${pending.length}</div><div class="lbl">Trong đó chờ đồng bộ</div></div>
-    <div class="summary-tile tile-fail"><div class="num">${fail.length}</div><div class="lbl">Thất bại</div></div>
+    <div class="summary-tile tile-success"><div class="num">${success.length}</div><div class="lbl">Thành công</div></div>
+    <div class="summary-tile tile-pending"><div class="num">${waiting.length}</div><div class="lbl">Chưa thu hồi, cần thử lại</div></div>
+    <div class="summary-tile tile-fail"><div class="num">${failCount}</div><div class="lbl">Thất bại</div></div>
   `;
 
-  if (invoiceNumber && (success.length || pending.length)) {
+  batchRetryNotice.classList.toggle('hidden', !waiting.length);
+  batchRetryBtn.classList.toggle('hidden', !waiting.length);
+  batchContinueBtn.textContent = waiting.length ? 'Bỏ qua, quét voucher mới' : 'Quét voucher mới';
+  if (waiting.length) {
+    batchRetryNotice.innerHTML = `<strong>${waiting.length} voucher CHƯA được thu hồi</strong> vì hệ thống voucher chưa xác nhận. Đừng trừ tiền cho khách, hãy bấm "Thử lại" cho đến khi thành công.`;
+    batchRetryBtn.textContent = `Thử lại ${waiting.length} voucher`;
+  }
+
+  if (invoiceNumber && success.length) {
     invoiceResultLine.classList.remove('hidden');
     invoiceResultLine.innerHTML = `Đã lưu theo số hóa đơn: <strong>${escapeHtml(invoiceNumber)}</strong> — bạn tra cứu lại được trong báo cáo "Voucher đã sử dụng".`;
   } else {
@@ -476,11 +545,9 @@ function renderBatchResult(results, invoiceNumber) {
 
   batchResultList.innerHTML = results
     .map((r) => {
-      const badge = !r.success
-        ? '<span class="status-badge status-used">THẤT BẠI</span>'
-        : r.pendingSync
-        ? '<span class="status-badge status-other">ĐÃ THU HỒI (CHỜ ĐỒNG BỘ)</span>'
-        : '<span class="status-badge status-unused">ĐÃ THU HỒI</span>';
+      let badge = '<span class="status-badge status-used">THẤT BẠI</span>';
+      if (r.success) badge = '<span class="status-badge status-unused">ĐÃ THU HỒI</span>';
+      else if (r.retryable) badge = '<span class="status-badge status-other">CHƯA THU HỒI</span>';
       return `
       <div class="batch-result-row">
         <div class="batch-result-row-head">
@@ -492,10 +559,11 @@ function renderBatchResult(results, invoiceNumber) {
     })
     .join('');
 
-  const realTotal = [...success, ...pending].reduce((s, r) => s + (r.valueAmt || 0), 0);
+  const realTotal = success.reduce((s, r) => s + (r.valueAmt || 0), 0);
+  const notCounted = results.length - success.length;
   batchGrandTotal.innerHTML = `
     <div class="amt">${fmtMoney(realTotal)}</div>
-    <div class="sub">Tổng THỰC THU (${success.length + pending.length}/${results.length} voucher đã thu hồi thành công${pending.length ? `, kể cả ${pending.length} đang chờ đồng bộ` : ''}) — không tính ${fail.length} voucher thất bại</div>
+    <div class="sub">Tổng THỰC THU (${success.length}/${results.length} voucher đã thu hồi thành công)${notCounted ? ` — không tính ${notCounted} voucher chưa thu hồi được` : ''}</div>
   `;
 }
 
@@ -512,7 +580,7 @@ function addRecentRow(row) {
         <td data-label="Mệnh giá">${fmtMoney(r.valueAmt)}</td>
         <td data-label="Số hóa đơn">${r.invoiceNumber ? escapeHtml(r.invoiceNumber) : '-'}</td>
         <td data-label="TRANS_NUM">${escapeHtml(r.transNum || '-')}</td>
-        <td data-label="Đồng bộ">${r.pendingSync ? '<span class="status-badge status-other">CHỜ ĐỒNG BỘ</span>' : '<span class="status-badge status-unused">ĐÃ ĐỒNG BỘ</span>'}</td>
+        <td data-label="Đồng bộ"><span class="status-badge status-unused">ĐÃ ĐỒNG BỘ</span></td>
       </tr>`
     )
     .join('');

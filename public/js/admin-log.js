@@ -100,13 +100,15 @@ async function loadAlerts() {
       ? rows
           .map((r) => {
             const missing = r.type === 'UNRECORDED';
+            const charged = r.type === 'CHARGED';
             let todo = 'Chưa cần làm gì - kiểm tra kết nối tới Core nếu kéo dài';
             if (missing) todo = `Không quét lại mã này. Báo kỹ thuật bổ sung giao dịch. ${escapeHtml(r.message || '')}`;
+            else if (charged) todo = 'Mất kết nối lúc thu hồi, Core đã trừ. Hỏi cửa hàng: đã nhận voucher thì báo kỹ thuật bổ sung giao dịch, chưa nhận thì nhờ Core mở lại';
             else if (r.needsManualAction) todo = 'Core từ chối nhiều lần, hệ thống đã ngừng gửi lại - cần đối soát với Core';
             return `
         <tr>
           <td data-label="Thời gian">${fmtDate(r.createdDate)}</td>
-          <td data-label="Loại"><span class="status-badge nowrap ${r.needsManualAction ? 'status-used' : 'status-other'}">${missing ? 'THIẾU GIAO DỊCH' : 'CHỜ CORE XÁC NHẬN'}</span></td>
+          <td data-label="Loại"><span class="status-badge nowrap ${r.needsManualAction ? 'status-used' : 'status-other'}">${missing ? 'THIẾU GIAO DỊCH' : charged ? 'CORE ĐÃ TRỪ, CHƯA GHI NHẬN' : 'CHỜ CORE XÁC NHẬN'}</span></td>
           <td data-label="Mã voucher">${escapeHtml(r.voucherCode)}</td>
           <td data-label="Mệnh giá">${r.valueAmt === null ? '-' : fmtMoney(r.valueAmt)}</td>
           <td data-label="Điểm">${escapeHtml(r.locationName || '-')}</td>

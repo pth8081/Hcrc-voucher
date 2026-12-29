@@ -253,8 +253,8 @@ async function callDynamic(connection, phase, vars) {
     verifiedRecords = await assertHostAllowed(request.url);
   } catch (err) {
     // Day la loi CHINH SACH (dia chi bi chan), khong phai loi ha tang tam thoi - khong duoc gan
-    // nhap voi loi mat mang/Core down (coreUnreachable=true) de cac tang tren KHONG fail-open
-    // coi day la su co mang binh thuong (xem H7 o duoi va ghi chu voucherService.js).
+    // nhap voi loi mat mang/Core down (coreUnreachable=true) de cac tang tren KHONG coi day
+    // la su co mang binh thuong (xem H7 o duoi).
     err.coreUnreachable = false;
     err.blockedBySsrfGuard = true;
     throw err;
@@ -320,8 +320,7 @@ async function callDynamic(connection, phase, vars) {
     // noi - err.response rong) - day la loi ha tang thuc su; (b) Core CO PHAN HOI (vd 500, hoac
     // noi dung tra ve khong dung dang JSON nhu mong doi) - nghia la ket noi toi Core VAN thong,
     // rat co the la do sai cau hinh (mapping, path...) chu khong phai loi mang tam thoi. Ca 2
-    // truong hop VAN duoc xu ly giong nhau o tang nghiep vu (van cho vao hang doi dong bo, xem
-    // ghi chu o voucherService.js ve ly do fail-open co chu dich), nhung danh dau ro trong log
+    // truong hop DEU khong duoc ghi nhan thu hoi (voucherService.js#redeemOnCore), nhung danh dau ro trong log
     // de admin biet huong kiem tra dung (mang/Core vs. cau hinh ket noi).
     const coreUnreachable = !err.response;
 

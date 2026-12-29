@@ -25,10 +25,8 @@ Luong nghiep vu chinh:
    nghiep vu cu) de phuc vu bao cao/doi soat cua rieng HCRC (vi 1 minh Core API khong biet duoc
    giao dich nay thuoc **cong ty/diem tieu nao** cua HCRC — xem muc 12).
 5. Neu Core tra ve **DA tieu**: canh bao do, khong cho thu hoi, bat buoc quet ma khac.
-6. **Neu mat ket noi toi Core dung luc bao thu hoi** (sau khi vua xac nhan CHUA tieu vai giay
-   truoc): app **van cho thu hoi thanh cong tai quay** (khong lam gian doan khach hang dang cho),
-   dua vao "hang doi dong bo" (`VOUCHER_SYNC.Sync='N'`) va co job nen tu dong gui lai cho Core
-   sau — xem muc 4c.
+6. **Neu mat ket noi toi Core dung luc bao thu hoi**: app **KHONG ghi nhan thu hoi**, bao loi va cho
+   thu ngan bam **"Thu lai"** cho den khi Core xac nhan (v4.29) — xem muc 4c.
 7. Admin xem **bao cao doi soat theo ngay** (muc 5/6) va **bao cao tong hop theo khoang ngay,
    cong don theo Cong ty → Diem tieu** (muc 12) — moi tai khoan **mac dinh chi thay du lieu cong
    ty cua chinh minh**, tru khi duoc cap quyen xem cheo/xem toan bo (muc 13).
@@ -125,10 +123,8 @@ sequenceDiagram
   "Xac nhan thu hoi" (goi `redeemVoucher()`).
 - Khi thu hoi thanh cong, app ghi 1 dong vao bang `VOUCHER_SYNC` (bang co san, ke thua) de dung
   lai cho bao cao doi soat/dong bo hien tai — khong tao bang moi song song lam phan manh du lieu.
-- **Neu Core API mat ket noi dung luc goi bao thu hoi** (sau khi da xac nhan UNUSED it giay
-  truoc do): app **van cho thu hoi thanh cong tai cho** (khong lam gian doan giao dich voi
-  khach hang), ghi vao `VOUCHER_SYNC` voi `Sync='N'` nhu 1 "hang doi cho dong bo", roi 1 job
-  chay dinh ky se tu dong gui lai — xem muc 4c.
+- **Neu Core API mat ket noi dung luc goi bao thu hoi**: app **khong ghi nhan**, thu ngan bam "Thu lai"
+  cho den khi Core xac nhan (v4.29) — xem muc 4c.
 - Moi lan quet (ca thanh cong lan that bai) duoc ghi vao bang moi `VoucherScanLogs` (**log thao
   tac nguoi dung**) de phuc vu tra soat, chong gian lan, debug khieu nai tu doi tac. Moi lan job
   dong bo chay (thanh cong/that bai) duoc ghi vao bang co san `Voucher_Exelogs` (**log he
@@ -865,14 +861,27 @@ Neu Core API that co field name/cau truc khac, chi can sua 2 ham `normalizeCheck
 
 App co goi lai `checkVoucher()` mot lan nua ngay truoc khi thuc su redeem (chong truong hop 2 nguoi quet cung 1 voucher gan nhu dong thoi); ngoai ra viec dam bao **khong the tieu trung 1 voucher 2 lan** van phai do Core API xu ly (vi du bang unique constraint / optimistic lock ben do), vi day la nguon du lieu goc.
 
-### 4c. Hang doi dong bo khi Core API loi ket noi luc thu hoi
+### 4c. Core API loi ket noi luc thu hoi
 
 Phan biet **2 loai that bai khac nhau** khi goi POST bao Core thu hoi (`src/services/voucherService.js`):
 
 | Loai that bai | Xu ly |
 |---|---|
 | Core **phan hoi ro rang** la khong the tieu (vd voucher vua bi nguoi khac tieu, het han) | **Tu choi** thu hoi ngay, khong luu gi ca — day la loi nghiep vu that. |
-| **Khong ket noi duoc** Core (mat mang, Core dang bao tri, timeout...) | **Van cho thu hoi thanh cong tai cho** (vi da xac nhan UNUSED it giay truoc), luu vao `VOUCHER_SYNC` voi `Sync='N'` — coi nhu dua vao "hang doi cho dong bo". |
+| **Core khong xac nhan** (mat mang, Core dang bao tri, timeout, loi 5xx, sai API key...) | **KHONG ghi nhan**, bao loi `CORE_UNAVAILABLE` kem `retryable: true` — man hinh hien nut **"Thu lai"** (v4.29, theo yeu cau nguoi dung; truoc day van cho thu hoi voi `Sync='N'`). |
+
+**Mat phan hoi — Core co the DA tru ma app khong biet** (`voucherService.js#redeemOnCore`):
+
+1. App hoi lai Core ngay trong cung lan xu ly: vua CHUA dung ma gio DA dung → chinh lenh nay da tru →
+   ghi nhan thanh cong binh thuong.
+2. Khong hoi lai duoc → luu lan gui vao `VoucherRedeemAttempts` (`sql/056`), bao thu ngan thu lai. Lan thu
+   lai (hoac quet lai) trong **30 phut**, o **cung diem tieu + cung he thong**, neu Core bao "da dung" thi
+   hieu la lan truoc da tru → ghi nhan voi dung `TRANS_NUM` da gui, khong tu choi oan khach. Core tra ve
+   "thoi gian tieu tai cua hang" thi khong ap dung (voucher bi tieu o kenh khac).
+3. Qua 30 phut khong ai bam lai: job hoi Core (chi HOI, khong tru). Chua dung → bo qua. Da dung → hien o tab
+   "Can xu ly" (`CHARGED`) va email quan tri.
+
+Tu v4.29 app **khong con tao dong `Sync='N'`**. Job duoi day chi con xu ly cac dong cu, va chay buoc 3 o tren.
 
 Job **`src/services/syncRetryService.js`** chay dinh ky (cau hinh qua `.env`, khong can sua code):
 
@@ -2453,10 +2462,9 @@ sach (du danh sach chi co 1 hay nhieu voucher). Khong con khai niem "che do" nao
   - **1 voucher da bi nguoi khac thu hoi truoc** (vd 2 quay cung xu ly 1 khach, hoac khach dua
     nham ma da dung roi) trong luc dang cho bam "Xác nhận thu hồi": ma do se bao **"Thất bại"**
     kem ly do ro rang, cac ma khac van thu hoi binh thuong.
-  - **Mat ket noi mang giua luc dang thu hoi 1 ma trong lo**: ma do van duoc tinh la **da thu
-    hoi tai cho** (giong het co che hang doi dong bo da co tu truoc - muc 4c), danh dau "CHỜ ĐỒNG
-    BỘ", van tinh vao tong tien, he thong se tu dong gui lai sau.
-- Sau khi xong, man hinh hien **ket qua rieng cho TUNG ma** (thanh cong/cho dong bo/that bai kem
+  - **Mat ket noi Core giua luc dang thu hoi**: ma do va cac ma con lai **chua duoc ghi nhan**, danh dau
+    "CHƯA THU HỒI", khong tinh vao tong tien; bam **"Thử lại"** de gui lai dung cac ma do (muc 4c).
+- Sau khi xong, man hinh hien **ket qua rieng cho TUNG ma** (thanh cong/chua thu hoi/that bai kem
   ly do) VA **"Tổng THỰC THU"** tinh dung theo so voucher THAT SU thu hoi duoc (khong tinh ma
   that bai) - KHONG dung tong tam tinh luc quet ban dau (co the da thay doi do cac tinh huong o
   tren). Moi voucher thu hoi thanh cong van duoc ghi 1 dong rieng vao "Các giao dịch thu hồi gần
@@ -2490,7 +2498,7 @@ sach (du danh sach chi co 1 hay nhieu voucher). Khong con khai niem "che do" nao
    THAT SU da thu hoi duoc (vi du duoi day: 1 that bai do da bi tieu truoc - tong thuc thu khong
    tinh ma do).
 
-   <img src="/images/guide-business/10-quet-nhieu-ket-qua.png" alt="Ket qua thu hoi - thanh cong/cho dong bo/that bai" width="520" />
+   <img src="/images/guide-business/10-quet-nhieu-ket-qua.png" alt="Ket qua thu hoi - thanh cong/chua thu hoi/that bai" width="520" />
 
 Du lieu/API: `src/services/voucherService.js#redeemVoucherBatch` (xu ly tuan tu, gioi han
 `MAX_BATCH_SIZE=20`), `POST /api/vouchers/redeem-batch` (`src/routes/voucher.routes.js`,
@@ -2544,7 +2552,16 @@ trong giai doan dau da sua lai dung thanh `v4.0`/`v4.1` trong danh sach duoi day
 commit/PR cu tren GitHub van con ghi so cu, chi sua lai o day va `package.json` cho dung quy
 uoc ve sau).
 
-Ban **moi nhat (v4.28)**: theo yeu cau nguoi dung (muc B3, B5, B6 cua dot ra soat nghiep vu). **Khong
+Ban **moi nhat (v4.29)**: theo yeu cau nguoi dung (muc B2 cua dot ra soat nghiep vu) - **khong ghi nhan
+thu hoi khi Core chua xac nhan**.
+- **CO MIGRATION `sql/056`**: bang `VoucherRedeemAttempts` (app tu tao, khong dung den `VOUCHER_SYNC`).
+- Mat ket noi luc gui lenh tru: bao loi, danh dau "CHƯA THU HỒI", khong tinh tien, co nut **"Thử lại"** gui
+  lai dung cac ma do (giu so hoa don + he thong). Truoc day van cho thu hoi roi gui lai sau (`Sync='N'`).
+- Core da tru nhung mat phan hoi: app tu nhan ra khi hoi lai/thu lai, khong tu choi oan khach. Khong ai thu
+  lai thi sau 30 phut job hoi Core va bao quan tri neu da tru. Chi tiet muc 4c.
+- Mat han ket noi thi dung goi tiep cac ma con lai trong lo (truoc phai cho het timeout tung ma).
+
+Ban truoc do (v4.28): theo yeu cau nguoi dung (muc B3, B5, B6 cua dot ra soat nghiep vu). **Khong
 co migration.**
 - **Quan tri chua gan diem tieu**: quet KIEM TRA duoc, KHONG thu hoi duoc (truoc duoc mien, tao giao dich
   trong diem). Quan tri da gan diem van thu hoi binh thuong.
@@ -2555,7 +2572,7 @@ co migration.**
 - **Don vi thu hoi**: canh bao cong ty co diem tieu nhung chua gan "Nhom dia diem".
 - KHONG lam chuc nang huy thu hoi (B4) - nguoi dung xac nhan: da tieu that thi khong co nut huy.
 
-Ban truoc do (v4.27): theo yeu cau nguoi dung (muc B1 cua dot ra soat nghiep vu) - luu CO DINH
+Ban truoc do nua (v4.27): theo yeu cau nguoi dung (muc B1 cua dot ra soat nghiep vu) - luu CO DINH
 cong ty tai thoi diem thu hoi, chuyen diem tieu sang cong ty khac khong con keo doanh thu cu theo.
 - **CO MIGRATION `sql/055`**: them `CompanyId`/`CompanyName` vao `VoucherRedemptionConnections` (bang
   app tu tao, khong dung den `VOUCHER_SYNC`) va chot giao dich CU theo gan ket hien tai (chi chay 1 lan).

@@ -1,6 +1,7 @@
 const { sql, getPool } = require('../config/db');
 const emailGatewayService = require('./emailGatewayService');
 const logger = require('../utils/logger');
+const { ALERT_DAYS: ATTEMPT_ALERT_DAYS } = require('./redeemAttemptService');
 const { SYNC_PROC_NAME, MAX_REJECTED_ATTEMPTS, REJECTED_ATTEMPTS_SQL } = require('../utils/syncConstants');
 
 /**
@@ -8,7 +9,9 @@ const { SYNC_PROC_NAME, MAX_REJECTED_ATTEMPTS, REJECTED_ATTEMPTS_SQL } = require
  * duoi day chi nam im trong bang log, khong ai biet cho den khi cua hang phan anh (su co 14/12):
  *  - stuck: app da thu hoi (khach da dung) nhung Core CHUA xac nhan -> voucher con tieu duoc o
  *    kenh khac (quay sieu thi).
+ *    Tu v4.29 app khong con tao ra truong hop nay, chi con voucher cu.
  *  - unrecorded: Core da tru voucher nhung app khong ghi duoc giao dich -> thieu trong bao cao.
+ *  - charged: mat ket noi luc thu hoi, thu ngan khong bam lai, sau do hoi ra Core DA tru (v4.29).
  * Bao qua 2 kenh: dai canh bao + tab "Can xu ly" (Nhat ky he thong), va email cho tai khoan quan tri
  * co khai bao email (neu da cau hinh SMTP).
  */
@@ -52,6 +55,23 @@ async function listOpenAlerts() {
       ORDER BY l.CreatedDate DESC
     `);
 
+  const charged = await pool
+    .request()
+    .input('days', sql.Int, ATTEMPT_ALERT_DAYS)
+    .query(`
+      SELECT TOP (${MAX_ROWS}) * FROM (
+        SELECT a.TransNum AS transNum, a.SyncCode AS voucherCode, a.UserName AS userName,
+          COALESCE((SELECT TOP 1 d.LocationName FROM dbo.Locations_Detail d WHERE LTRIM(RTRIM(d.LocationCode)) = a.LocationCode), a.LocationCode) AS locationName,
+          a.ValueAmt AS valueAmt, a.ConnectionName AS connectionName, DATEADD(HOUR, -7, a.CreatedDate) AS createdDate,
+          ROW_NUMBER() OVER (PARTITION BY a.SyncCode ORDER BY a.CreatedDate DESC) AS rn
+        FROM dbo.VoucherRedeemAttempts a
+        WHERE a.Status = 'CHARGED' AND a.CreatedDate > DATEADD(DAY, -@days, GETDATE())
+          AND NOT EXISTS (SELECT 1 FROM dbo.VOUCHER_SYNC v WHERE v.Voucher_Code = a.SyncCode)
+      ) q
+      WHERE q.rn = 1
+      ORDER BY q.createdDate DESC
+    `);
+
   const trim = (value) => (value === null || value === undefined ? null : String(value).trim());
   const toDto = (type) => (r) => ({
     type,
@@ -63,10 +83,10 @@ async function listOpenAlerts() {
     valueAmt: r.valueAmt === null ? null : Number(r.valueAmt),
     createdDate: r.createdDate,
     // Core tu choi qua nhieu lan: job da ngung thu, phai co nguoi xu ly.
-    needsManualAction: type === 'UNRECORDED' || r.rejectedAttempts >= MAX_REJECTED_ATTEMPTS,
+    needsManualAction: type !== 'STUCK' || r.rejectedAttempts >= MAX_REJECTED_ATTEMPTS,
     message: r.message || null,
   });
-  return [...unrecorded.recordset.map(toDto('UNRECORDED')), ...stuck.recordset.map(toDto('STUCK'))];
+  return [...unrecorded.recordset.map(toDto('UNRECORDED')), ...charged.recordset.map(toDto('CHARGED')), ...stuck.recordset.map(toDto('STUCK'))];
 }
 
 async function listAdminEmails() {
@@ -129,4 +149,19 @@ async function notifyStuck() {
   return sent;
 }
 
-module.exports = { listOpenAlerts, notifyUnrecorded, notifyStuck };
+/** Goi ngay sau khi job phat hien them voucher CHARGED - moi voucher chi vao trang thai nay 1 lan. */
+async function notifyCharged() {
+  const charged = (await listOpenAlerts()).filter((a) => a.type === 'CHARGED');
+  if (!charged.length) return false;
+  const rows = charged
+    .slice(0, 30)
+    .map((a) => `<li>${escapeHtml(a.voucherCode)} - ${escapeHtml(a.locationName)} - ${escapeHtml(a.userName)}</li>`)
+    .join('');
+  return emailAdmins(
+    `${charged.length} voucher Core đã trừ nhưng chưa ghi nhận`,
+    `<p>Các voucher sau bị mất kết nối lúc thu hồi, cửa hàng không bấm thử lại, nhưng <b>Core đã trừ</b>:</p>
+     <ul>${rows}</ul><p>Vui lòng hỏi cửa hàng đã nhận voucher của khách chưa, rồi xem mục <b>Nhật ký hệ thống &gt; Cần xử lý</b>.</p>`
+  );
+}
+
+module.exports = { listOpenAlerts, notifyUnrecorded, notifyStuck, notifyCharged };

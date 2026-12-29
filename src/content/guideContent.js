@@ -82,9 +82,9 @@ nào, hệ thống tự gom vào 1 danh sách chờ, bạn xác nhận thu hồi
   </li>
   <li>Sau khi xác nhận "Có, thu hồi", xem kết quả: mỗi voucher có trạng thái riêng
     (<strong>"Đã thu hồi"</strong> màu xanh - đã ghi nhận thành công về hệ thống trung tâm ngay
-    lập tức, <strong>"Đã thu hồi (chờ đồng bộ)"</strong> màu vàng - đã thu hồi thành công tại
-    quầy nhưng hệ thống trung tâm tạm mất kết nối, sẽ TỰ ĐỘNG gửi lại sau mà không cần làm gì
-    thêm, hoặc <strong>"Thất bại"</strong> màu đỏ kèm lý do cụ thể) - dòng
+    lập tức, <strong>"Chưa thu hồi"</strong> màu vàng - mất kết nối nên hệ thống trung tâm chưa
+    xác nhận, voucher CHƯA được ghi nhận: đừng trừ tiền cho khách, bấm nút
+    <strong>"Thử lại"</strong> cho đến khi thành công, hoặc <strong>"Thất bại"</strong> màu đỏ kèm lý do cụ thể) - dòng
     <strong>"Tổng THỰC THU"</strong> ở cuối là số tiền THẬT SỰ đã thu hồi được (không tính các
     voucher thất bại).
     <div class="guide-figure">
@@ -107,11 +107,18 @@ cho CẢ danh sách đang chờ (vì thường 1 hóa đơn thanh toán gộp nh
   <p class="cap">Kết quả hiện rõ đã lưu theo số hóa đơn nào</p>
 </div>
 <p class="hint"><strong>Lưu ý quan trọng</strong>: 1 voucher trong danh sách bị lỗi lúc xác nhận
-(ví dụ vừa bị quầy khác thu hồi trước, hoặc mất mạng đúng lúc xử lý mã đó) <strong>CHỈ làm mã đó
-thất bại</strong>, KHÔNG ảnh hưởng các voucher khác trong cùng đợt - vì vậy "Tổng THỰC THU" hiển
+(ví dụ vừa bị quầy khác thu hồi trước) <strong>CHỈ làm mã đó thất bại</strong>, KHÔNG ảnh hưởng các voucher khác trong cùng đợt - vì vậy "Tổng THỰC THU" hiển
 thị sau cùng mới là số tiền chính xác cần thu của khách, không phải tổng lúc mới quét xong.</p>
 
 <h2>3. Các tình huống thường gặp</h2>
+<p><strong>"Mất kết nối với hệ thống voucher", trạng thái "Chưa thu hồi"</strong>: bấm
+<strong>"Thử lại"</strong> cho đến khi báo "Đã thu hồi" rồi mới trừ tiền cho khách. Bấm nhiều lần
+không sợ bị trừ 2 lần. Lỡ đóng trang thì quét lại đúng mã đó <strong>trong vòng 30 phút</strong>. Nếu
+khách không dùng voucher nữa, bấm "Bỏ qua, quét voucher mới".</p>
+<div class="guide-figure">
+  <img class="guide-screenshot" src="/images/guide-business/mat-ket-noi-thu-lai.png" alt="Kết quả thu hồi báo 2 voucher chưa thu hồi, kèm nút Thử lại và nút Bỏ qua, quét voucher mới" />
+  <p class="cap">Mất kết nối lúc thu hồi - bấm "Thử lại"</p>
+</div>
 <p><strong>"Voucher này đã được sử dụng"</strong>: mã voucher đã bị tiêu trước đó (có thể do
 chính mình quét nhầm lại, hoặc quầy/thiết bị khác đã tiêu trước). Không thể thu hồi lại, và
 <strong>không</strong> được thêm vào danh sách chờ thu hồi (xem mục 2) - báo khách hàng kiểm tra
@@ -288,7 +295,7 @@ buộc phải có ít nhất 1 kết nối đang "Kích hoạt"</strong> thì m�
 
 <h2>2a. Luồng xử lý 1 giao dịch quét – thu hồi</h2>
 <p>Hiểu đúng luồng xử lý dưới đây giúp bạn (quản trị) giải thích được cho nhân viên vì sao có
-trạng thái "Chờ đồng bộ", và biết cần kiểm tra ở đâu khi có sự cố:</p>
+lúc phải bấm "Thử lại", và biết cần kiểm tra ở đâu khi có sự cố:</p>
 
 <div class="guide-figure">
   <svg viewBox="0 0 1040 900" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif" xmlns="http://www.w3.org/2000/svg">
@@ -325,7 +332,7 @@ trạng thái "Chờ đồng bộ", và biết cần kiểm tra ở đâu khi c�
     <text x="500" y="489" font-size="10.5" font-weight="700" fill="#374151">ALT</text>
     <text x="588" y="489" font-size="10.5" fill="#4b5563">[ Core phản hồi THÀNH CÔNG ]</text>
     <line x1="490" y1="585" x2="970" y2="585" stroke="#9aa3af" stroke-width="1" stroke-dasharray="6 3"/>
-    <text x="500" y="600" font-size="10.5" fill="#4b5563">else [ Core MẤT KẾT NỐI (timeout, bảo trì&hellip;) ]</text>
+    <text x="500" y="600" font-size="10.5" fill="#4b5563">else [ Core KHÔNG XÁC NHẬN (mất mạng, bảo trì&hellip;) ]</text>
     <g font-size="11" fill="#1f2937">
       <line x1="100" y1="90" x2="320" y2="90" stroke="#374151" stroke-width="1.4" marker-end="url(#gArrow2)"/>
       <text x="210" y="83" text-anchor="middle">1. Quét mã voucher</text>
@@ -347,15 +354,15 @@ trạng thái "Chờ đồng bộ", và biết cần kiểm tra ở đâu khi c�
       <text x="745" y="513" text-anchor="middle">9. success = true</text>
       <line x1="540" y1="550" x2="750" y2="550" stroke="#374151" stroke-width="1.4" marker-end="url(#gArrow2)"/>
       <text x="645" y="543" text-anchor="middle">10. Ghi VOUCHER_SYNC, Sync = Y</text>
-      <line x1="540" y1="625" x2="750" y2="625" stroke="#374151" stroke-width="1.4" marker-end="url(#gArrow2)"/>
-      <text x="645" y="618" text-anchor="middle">11. Ghi VOUCHER_SYNC, Sync = N (vào hàng đợi)</text>
+      <line x1="540" y1="625" x2="320" y2="625" stroke="#374151" stroke-width="1.4" stroke-dasharray="6 3" marker-end="url(#gArrow2)"/>
+      <text x="430" y="618" text-anchor="middle">11. Báo lỗi, hiện nút "Thử lại"</text>
     </g>
     <rect x="560" y="645" width="400" height="48" rx="4" fill="#fff8e6" stroke="#e7cf8c" stroke-width="1"/>
-    <text x="760" y="663" text-anchor="middle" font-size="10" fill="#6b5410">Job nền (syncRetryService) sẽ tự động gọi lại Core</text>
-    <text x="760" y="678" text-anchor="middle" font-size="10" fill="#6b5410">định kỳ cho tới khi thành công.</text>
+    <text x="760" y="663" text-anchor="middle" font-size="10" fill="#6b5410">KHÔNG ghi nhận thu hồi khi Core chưa xác nhận.</text>
+    <text x="760" y="678" text-anchor="middle" font-size="10" fill="#6b5410">Nhân viên bấm lại (quay về bước 7) cho tới khi thành công.</text>
     <g font-size="11" fill="#1f2937">
       <line x1="540" y1="770" x2="320" y2="770" stroke="#374151" stroke-width="1.4" stroke-dasharray="6 3" marker-end="url(#gArrow2)"/>
-      <text x="430" y="763" text-anchor="middle">12. Báo thu hồi thành công cho nhân viên</text>
+      <text x="430" y="763" text-anchor="middle">12. Nếu thành công: báo nhân viên</text>
     </g>
     <line x1="60" y1="800" x2="990" y2="800" stroke="#8a4a16" stroke-width="1" stroke-dasharray="6 3"/>
     <text x="70" y="815" font-size="11" fill="#5b4632">else [ Voucher ĐÃ tiêu ]</text>
@@ -365,7 +372,7 @@ trạng thái "Chờ đồng bộ", và biết cần kiểm tra ở đâu khi c�
       <text x="430" y="846" text-anchor="middle" font-size="10">bắt buộc quét mã khác</text>
     </g>
   </svg>
-  <div class="cap">Trình tự xử lý 1 lượt quét – thu hồi, bao gồm nhánh Core mất kết nối tạm thời</div>
+  <div class="cap">Trình tự xử lý 1 lượt quét – thu hồi, bao gồm nhánh Core không xác nhận</div>
 </div>
 
 <ol>
@@ -381,11 +388,11 @@ trạng thái "Chờ đồng bộ", và biết cần kiểm tra ở đâu khi c�
       <li><strong>Thành công</strong>: app ghi 1 dòng vào bảng <code>VOUCHER_SYNC</code> với cờ
         <strong>"Đã đồng bộ"</strong> - đây chính là nguồn dữ liệu hiển thị ở cả 3 loại báo cáo
         (xem mục "Các loại báo cáo" ở Hướng dẫn nghiệp vụ).</li>
-      <li><strong>Core mất kết nối tạm thời</strong> (timeout, đang bảo trì...): app
-        <strong>vẫn cho nhân viên thu hồi thành công ngay tại quầy</strong> (không bắt khách hàng
-        chờ), ghi vào <code>VOUCHER_SYNC</code> với cờ <strong>"Chờ đồng bộ"</strong> như 1 hàng
-        đợi. Một tiến trình chạy nền sẽ tự động gọi lại Core định kỳ cho tới khi thành công -
-        quản trị viên <strong>không cần thao tác gì thêm</strong>.</li>
+      <li><strong>Core không xác nhận</strong> (mất mạng, đang bảo trì...): app
+        <strong>không ghi nhận gì</strong>, báo lỗi và hiện nút <strong>"Thử lại"</strong> cho tới
+        khi Core xác nhận. Nếu Core đã trừ nhưng phản hồi bị mất giữa đường, lần thử lại trong 30
+        phút ở cùng điểm tiêu sẽ tự nhận ra và ghi nhận đúng, không trừ 2 lần. Không ai thử lại thì
+        app hỏi lại Core, nếu đã trừ thì báo ở tab "Cần xử lý" (mục 6).</li>
     </ul>
   </li>
   <li>Mọi lượt quét/thu hồi (kể cả thất bại) được ghi vào "Hoạt động quét/thu hồi" (mục 6 bên
@@ -394,9 +401,9 @@ trạng thái "Chờ đồng bộ", và biết cần kiểm tra ở đâu khi c�
 </ol>
 <p class="hint">Nguyên tắc quan trọng nhất: app <strong>không bao giờ tự quyết định</strong> 1
 voucher đã dùng hay chưa - Core Voucher API luôn là nguồn dữ liệu duy nhất đúng, app chỉ ghi lại
-để phục vụ đối soát/báo cáo. Nếu thấy nhiều giao dịch kẹt ở "Chờ đồng bộ" liên tục không tự
-chuyển sang "Đã đồng bộ", kiểm tra lại kết nối ở mục 2 phía trên - khả năng cao Core đang mất kết
-nối kéo dài hoặc cấu hình endpoint đã bị sai.</p>
+để phục vụ đối soát/báo cáo. Nếu nhân viên phải bấm "Thử lại" liên tục,
+kiểm tra lại kết nối ở mục 2 phía trên - khả năng cao Core đang mất kết nối hoặc cấu hình endpoint đã
+bị sai. Giao dịch "Chờ đồng bộ" trong báo cáo chỉ còn ở voucher thu hồi trước phiên bản 4.29.</p>
 
 <h2>2b. Tích hợp đa hệ thống voucher (vd HCRC &amp; Fuji)</h2>
 <p>Ngoài hệ thống voucher mặc định, ứng dụng có thể tích hợp <strong>đồng thời nhiều hệ thống
@@ -443,7 +450,7 @@ lớp ứng dụng và 1 bộ dữ liệu</strong> để báo cáo/đối soát 
     <path d="M520,468 L520,494" fill="none" stroke="#4b5563" stroke-width="1.5" marker-end="url(#gArrow3)"/>
     <rect x="140" y="496" width="760" height="70" rx="6" fill="#fff8e6" stroke="#e7cf8c" stroke-width="1"/>
     <text x="520" y="518" text-anchor="middle" font-size="10.5" font-weight="700" fill="#6b5410">VoucherRedemptionConnections (khóa theo TRANS_NUM)</text>
-    <text x="520" y="535" text-anchor="middle" font-size="10" fill="#6b5410">Ghi lại ĐÚNG hệ thống đã xử lý giao dịch "chờ đồng bộ" (mục 2a) — để tiến trình nền</text>
+    <text x="520" y="535" text-anchor="middle" font-size="10" fill="#6b5410">Ghi lại ĐÚNG hệ thống đã xử lý giao dịch — để tiến trình nền gửi lại voucher cũ</text>
     <text x="520" y="550" text-anchor="middle" font-size="10" fill="#6b5410">gọi lại ĐÚNG hệ thống gốc, không gửi nhầm Fuji sang HCRC hay ngược lại</text>
     <rect x="100" y="590" width="300" height="100" rx="6" fill="#faf9f7" stroke="#d8d2c6" stroke-width="1.2"/>
     <text x="250" y="612" text-anchor="middle" font-size="10.5" font-weight="700" fill="#8a4a16">Phân quyền theo hệ thống</text>
@@ -473,8 +480,7 @@ lớp ứng dụng và 1 bộ dữ liệu</strong> để báo cáo/đối soát 
   <li>Dữ liệu <strong>không tách DB riêng</strong> cho từng hệ thống - vẫn ghi chung vào
     <code>VOUCHER_SYNC</code> (tránh phân mảnh báo cáo/đối soát), nhưng luôn gắn tên hệ thống để
     lọc/truy vết riêng (ô lọc "Hệ thống" có ở cả 3 màn báo cáo).</li>
-  <li><strong>Điểm bắt buộc phải đúng</strong> khi 1 giao dịch rơi vào trạng thái "Chờ đồng bộ"
-    (mục 2a phía trên): hệ thống ghi nhớ đúng hệ thống gốc đã xử lý giao dịch đó, để tiến trình
+  <li><strong>Điểm bắt buộc phải đúng</strong> khi phải hỏi/gửi lại Core (mục 2a phía trên): hệ thống ghi nhớ đúng hệ thống gốc đã xử lý giao dịch đó, để tiến trình
     nền gọi lại <strong>đúng hệ thống</strong> - tránh gửi nhầm 1 giao dịch của hệ thống A sang
     hệ thống B lúc đồng bộ lại.</li>
   <li>Có thể <strong>giới hạn 1 tài khoản chỉ dùng/xem đúng 1 (hoặc vài) hệ thống cụ thể</strong>
@@ -526,7 +532,8 @@ cột "Nhóm quyền xem báo cáo").</p>
   <li><strong>Hoạt động quét/thu hồi</strong>: nhật ký TOÀN BỘ lần quét/kiểm tra của nhân viên
     (cả thành công lẫn thất bại), lọc theo ngày.</li>
   <li><strong>Cần xử lý</strong>: voucher đang lệch giữa hệ thống này và Core - Core chưa xác nhận
-    sau 30 phút, hoặc Core đã trừ nhưng thiếu giao dịch. Khi có voucher như vậy, quản trị thấy dải
+    sau 30 phút (voucher cũ), Core đã trừ nhưng thiếu giao dịch, hoặc mất kết nối lúc thu hồi mà cửa
+    hàng không bấm thử lại. Khi có voucher như vậy, quản trị thấy dải
     cảnh báo đỏ dưới thanh menu, và nhận email nếu tài khoản có khai báo email (và đã thiết lập
     máy chủ gửi email).</li>
 </ul>
