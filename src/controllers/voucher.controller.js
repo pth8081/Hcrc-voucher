@@ -108,14 +108,15 @@ async function systems(req, res, next) {
  * Man "Quet voucher" goi cai nay TRUOC khi hien giao dien quet - de bao cao/dong bo cho doi tac
  * luon xac dinh duoc Cong ty, theo yeu cau nguoi dung: tai khoan CHUA duoc gan vao cong ty nao
  * (qua chuoi Diem tieu -> Don vi thu hoi -> Cong ty) thi KHONG duoc quet, phai lien he quan tri
- * vien truoc. Admin (role=1) duoc MIEN - xem voucherService.js#assertUserHasCompany (cung dieu
+ * vien truoc. Quan tri (role=1) chua gan diem van quet KIEM TRA duoc nhung khong thu hoi duoc
+ * (eligible=true, canRedeem=false) - xem voucherService.js#assertUserHasCompany (cung dieu
  * kien nay con duoc kiem tra lai O SERVER khi goi check/redeem/redeem-batch that su, day chi la
  * kiem tra SOM de hien dung giao dien, khong thay the cho kiem tra server).
  */
 async function scanEligibility(req, res, next) {
   try {
-    const eligible = Number(req.user.role) === 1 || !!(await locationService.getCompanyByLocationCode(req.user.locationsDetail));
-    res.json({ success: true, data: { eligible } });
+    const canRedeem = !!(await locationService.getCompanyByLocationCode(req.user.locationsDetail));
+    res.json({ success: true, data: { eligible: canRedeem || Number(req.user.role) === 1, canRedeem } });
   } catch (err) {
     next(err);
   }

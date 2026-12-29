@@ -270,7 +270,7 @@ buộc phải có ít nhất 1 kết nối đang "Kích hoạt"</strong> thì m�
   <li><strong>Luôn bấm "Test kiểm tra"</strong> với 1 mã voucher thật ở tab "Test voucher" (chưa cần
     Lưu) để xác nhận cấu hình đúng trước khi "Lưu &amp; Kích hoạt" cho toàn bộ hệ thống sử dụng.
     Riêng "Test thu hồi" sẽ <strong>tiêu thật</strong> voucher - chỉ dùng với mã không quan
-    trọng.</li>
+    trọng. Giao dịch này được ghi vào báo cáo với tên người bấm, ở điểm "Test kết nối API".</li>
   <li>Có thể tạo <strong>nhiều kết nối cùng lúc</strong> (vd tích hợp thêm 1 hệ thống voucher thứ
     2 như Fuji bên cạnh hệ thống hiện tại) - chỉ 1 kết nối được đánh dấu "Kích hoạt" làm mặc
     định, nhưng nhân viên vẫn chọn được hệ thống khác ngay trên màn Quét voucher nếu tài khoản họ
@@ -504,6 +504,9 @@ lưu lại là dùng song song được ngay 2 hệ thống, không cần tạo 
 <p>1 <strong>Công ty</strong> có thể có nhiều <strong>Điểm tiêu</strong> (vd 1 chuỗi nhiều chi
 nhánh). Thông tin liên hệ/thuế/ngân hàng khai báo ở cấp Công ty, dùng chung cho toàn bộ điểm
 tiêu của công ty đó. Điểm tiêu là đơn vị thực sự gắn với từng tài khoản nhân viên (xem mục 1).</p>
+<p>Tài khoản <strong>chưa gán điểm tiêu thuộc 1 công ty</strong> thì không thu hồi được voucher. Riêng
+tài khoản quản trị vẫn quét để kiểm tra mã được. Công ty có nhãn <strong>"Chưa gán nhóm địa
+điểm"</strong> vẫn thu hồi bình thường, nhưng dữ liệu gửi sang đối tác bị trống tên nhóm - bấm "Sửa" để gán.</p>
 <p>Màn hình chia 4 tab: <strong>Công ty / Địa điểm / Điểm tiêu / Nhóm quyền xem báo cáo</strong>.
 Mỗi tab mở ra là danh sách, bấm nút <strong>"+ Thêm..."</strong> để khai báo mới hoặc
 <strong>"Sửa"</strong> trên từng dòng. Mở chi nhánh mới hoàn toàn thì thêm ở tab "Địa điểm" trước,

@@ -103,12 +103,17 @@ batchContinueBtn.addEventListener('click', () => {
 // bi qua mat/sua doi hay khong (voucherService.js#assertUserHasCompany).
 async function checkScanEligibility() {
   try {
-    const { eligible } = await apiFetch('/vouchers/scan-eligibility');
+    const { eligible, canRedeem } = await apiFetch('/vouchers/scan-eligibility');
     if (!eligible) {
       scanBlockedCard.classList.remove('hidden');
       scanMainContent.classList.add('hidden');
       return;
     }
+    // Quan tri chua gan diem tieu: chi kiem tra ma, an cac phan danh cho thu hoi.
+    document.getElementById('checkOnlyNotice').classList.toggle('hidden', canRedeem);
+    ['batchRedeemAllBtn', 'invoiceField', 'batchListHint'].forEach((id) =>
+      document.getElementById(id).classList.toggle('hidden', !canRedeem)
+    );
   } catch (err) {
     // Loi mang/server o buoc kiem tra nay khong nen chan han nguoi dung quet (vd mat mang tam
     // thoi) - cu hien giao dien binh thuong nhu truoc day, server van la lop chan that su.

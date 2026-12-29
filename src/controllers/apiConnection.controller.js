@@ -1,6 +1,6 @@
 const apiConnectionService = require('../services/apiConnectionService');
 const { callDynamic } = require('../services/dynamicCoreApiClient');
-const { generateTransNum } = require('../utils/transNum');
+const voucherService = require('../services/voucherService');
 const auditLogService = require('../services/auditLogService');
 
 async function list(req, res, next) {
@@ -241,6 +241,7 @@ async function testCheck(req, res, next) {
 /**
  * Test THU HOI voucher that (se lam thay doi trang thai voucher tren Core system that su).
  * Bat buoc client gui confirmRedeem = true de tranh bam nham lam mat voucher that cua doi tac/khach hang.
+ * Core tru that thi ghi vao bao cao dung ten nguoi bam - xem voucherService.js#testRedeemVoucher.
  */
 async function testRedeem(req, res, next) {
   try {
@@ -257,43 +258,41 @@ async function testRedeem(req, res, next) {
     if (!connection) return;
     if (respondIfPrefixFiltered(connection, voucherCode, res)) return;
 
-    const transNum = generateTransNum();
-    const vars = {
-      code: voucherCode,
-      username: req.user.username,
-      locationsGroup: req.user.locationsGroup || '',
-      locationsDetail: req.user.locationsDetail || '',
-      transNum,
+    // Goi Core theo cau hinh dang test + ghi log test cho TUNG lan goi (kiem tra lan thu hoi).
+    const callCore = async (phase, vars) => {
+      const entry = { connectionId: connection.id, action: phase.toUpperCase(), voucherCode, testedBy: req.user.username };
+      try {
+        const result = await callDynamic(connection, phase, vars);
+        await apiConnectionService.logTest({
+          ...entry,
+          requestUrl: result.requestUrl,
+          httpStatus: result.httpStatus,
+          latencyMs: result.latencyMs,
+          success: true,
+          rawResponse: result.raw,
+          normalizedResult: result.normalized,
+        });
+        return result;
+      } catch (callErr) {
+        await apiConnectionService.logTest({ ...entry, requestUrl: callErr.requestUrl, latencyMs: callErr.latencyMs, success: false, errorMessage: callErr.message });
+        callErr.statusCode = 502;
+        callErr.publicMessage = `Goi Core API that bai: ${callErr.message}`;
+        throw callErr;
+      }
     };
 
-    try {
-      const result = await callDynamic(connection, 'redeem', vars);
-      await apiConnectionService.logTest({
-        connectionId: connection.id,
-        action: 'REDEEM',
-        voucherCode,
-        requestUrl: result.requestUrl,
-        httpStatus: result.httpStatus,
-        latencyMs: result.latencyMs,
-        success: true,
-        rawResponse: result.raw,
-        normalizedResult: result.normalized,
-        testedBy: req.user.username,
+    const { result, transNum } = await voucherService.testRedeemVoucher({ voucherCode, user: req.user, clientIp: req.ip, connection, callCore });
+    if (transNum) {
+      await auditLogService.log({
+        actorUsername: req.user.username,
+        action: 'TEST_REDEEM_VOUCHER',
+        targetUsername: voucherCode,
+        detail: { before: null, after: { transNum, connectionName: connection.name } },
       });
-      res.json({ success: true, data: result });
-    } catch (callErr) {
-      await apiConnectionService.logTest({
-        connectionId: connection.id,
-        action: 'REDEEM',
-        voucherCode,
-        requestUrl: callErr.requestUrl,
-        latencyMs: callErr.latencyMs,
-        success: false,
-        errorMessage: callErr.message,
-        testedBy: req.user.username,
-      });
-      res.status(502).json({ success: false, message: `Goi Core API that bai: ${callErr.message}`, requestUrl: callErr.requestUrl });
     }
+    // result rong khi mat phan hoi thu hoi nhung hoi lai thay Core da tru.
+    const data = result || { httpStatus: null, normalized: { message: 'Core không trả lời kịp nhưng voucher đã bị trừ' }, raw: null };
+    res.json({ success: true, data: { ...data, recorded: transNum ? { transNum, userName: req.user.fullName || req.user.username } : null } });
   } catch (err) {
     next(err);
   }

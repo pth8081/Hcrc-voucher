@@ -31,6 +31,7 @@ const ACTION_LABEL = {
   UPDATE_API_CONNECTION: 'Sửa kết nối API',
   ACTIVATE_API_CONNECTION: 'Kích hoạt kết nối API',
   DELETE_API_CONNECTION: 'Xóa kết nối API',
+  TEST_REDEEM_VOUCHER: 'Test thu hồi voucher thật',
   LOCK_API_CONNECTION: 'Tắt kết nối API',
   UNLOCK_API_CONNECTION: 'Bật kết nối API',
   UPDATE_USER_VOUCHER_SYSTEMS: 'Đổi hệ thống voucher được dùng',
