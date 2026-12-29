@@ -46,14 +46,8 @@ const ACTION_LABEL = {
   PARTNER_ADMIN_CREATE_UNIT: 'Đối tác tạo điểm tiêu',
 };
 
-document.querySelectorAll('.tab-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
-    document.getElementById('tabAudit').classList.toggle('hidden', btn.dataset.tab !== 'audit');
-    document.getElementById('tabScan').classList.toggle('hidden', btn.dataset.tab !== 'scan');
-  });
-});
+const tabs = createTabs(document.querySelector('.tabs'));
+if (new URLSearchParams(window.location.search).get('tab') === 'alerts') tabs.show('alerts');
 
 function detailText(raw) {
   if (!raw) return '-';
@@ -93,6 +87,37 @@ async function loadAudit() {
     notAdminNotice.classList.remove('hidden');
     logCard.classList.add('hidden');
     return false;
+  }
+}
+
+async function loadAlerts() {
+  const alertsBody = document.getElementById('alertsBody');
+  try {
+    const rows = await apiFetch('/admin/alerts');
+    tabs.setCount('alerts', rows.length);
+    alertsBody.innerHTML = rows.length
+      ? rows
+          .map((r) => {
+            const missing = r.type === 'UNRECORDED';
+            let todo = 'Chưa cần làm gì - kiểm tra kết nối tới Core nếu kéo dài';
+            if (missing) todo = `Không quét lại mã này. Báo kỹ thuật bổ sung giao dịch. ${escapeHtml(r.message || '')}`;
+            else if (r.needsManualAction) todo = 'Core từ chối nhiều lần, hệ thống đã ngừng gửi lại - cần đối soát với Core';
+            return `
+        <tr>
+          <td data-label="Thời gian">${fmtDate(r.createdDate)}</td>
+          <td data-label="Loại"><span class="status-badge nowrap ${r.needsManualAction ? 'status-used' : 'status-other'}">${missing ? 'THIẾU GIAO DỊCH' : 'CHỜ CORE XÁC NHẬN'}</span></td>
+          <td data-label="Mã voucher">${escapeHtml(r.voucherCode)}</td>
+          <td data-label="Mệnh giá">${r.valueAmt === null ? '-' : fmtMoney(r.valueAmt)}</td>
+          <td data-label="Điểm">${escapeHtml(r.locationName || '-')}</td>
+          <td data-label="Người thu hồi">${escapeHtml(r.userName || '-')}</td>
+          <td data-label="Hệ thống">${escapeHtml(r.connectionName || '-')}</td>
+          <td class="fs-13" data-label="Việc cần làm">${todo}</td>
+        </tr>`;
+          })
+          .join('')
+      : '<tr><td colspan="8" class="text-muted">Không có voucher nào cần xử lý</td></tr>';
+  } catch (err) {
+    alertsBody.innerHTML = `<tr><td colspan="8" class="text-danger">Lỗi tải dữ liệu: ${escapeHtml(err.message)}</td></tr>`;
   }
 }
 
@@ -182,5 +207,5 @@ document.getElementById('exportScanBtn').addEventListener('click', (e) =>
 // 1 API se 403 va bao thua 1 toast trung voi khoi "chi admin" da hien tu loadAudit.
 (async function init() {
   const isAdmin = await loadAudit();
-  if (isAdmin) loadScan();
+  if (isAdmin) { loadScan(); loadAlerts(); }
 })();

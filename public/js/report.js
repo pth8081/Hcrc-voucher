@@ -9,7 +9,7 @@ const exportBtn = document.getElementById('exportBtn');
 const tabs = createTabs(document.querySelector('.tabs'));
 const detailPager = createPager(detailBody);
 
-const today = new Date().toISOString().slice(0, 10);
+const today = todayVn();
 fromDateInput.value = today;
 toDateInput.value = today;
 document.getElementById('loadBtn').addEventListener('click', loadReport);

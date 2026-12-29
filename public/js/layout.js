@@ -120,6 +120,21 @@ function initials(name) {
   return (first + last).toUpperCase();
 }
 
+/** Dai canh bao duoi thanh menu cho quan tri khi co voucher lech giua app va Core (v4.26). */
+async function showSystemAlert() {
+  try {
+    const alerts = await apiFetch('/admin/alerts');
+    if (!alerts.length) return;
+    const link = document.createElement('a');
+    link.className = 'system-alert';
+    link.href = '/admin-log.html?tab=alerts';
+    link.textContent = `Có ${alerts.length} voucher cần xử lý (chưa khớp giữa hệ thống và Core) - bấm để xem`;
+    document.querySelector('.topbar').after(link);
+  } catch (err) {
+    // Chi la thong tin phu - khong lam phien nguoi dung neu khong tai duoc.
+  }
+}
+
 function renderTopbar(activeKey) {
   const mount = document.getElementById('topbar');
   if (!mount) return;
@@ -206,6 +221,7 @@ function renderTopbar(activeKey) {
   `;
 
   if (typeof renderVersionBadge === 'function') renderVersionBadge();
+  if (role === 'admin' && permissions && permissions.adminCanViewAdminLog && activeKey !== 'admin-log') showSystemAlert();
 
   const topbarToggle = document.getElementById('topbarToggle');
   const topbarPanel = document.getElementById('topbarPanel');

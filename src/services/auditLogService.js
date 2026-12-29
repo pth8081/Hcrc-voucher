@@ -49,12 +49,13 @@ const MAX_EXPORT_ROWS = 50000;
  * loi logic o noi goi). Khong truyen gi (undefined) = KHONG loc gi them, dung cho man hinh admin
  * day du (adminLog.controller.js), giu dung hanh vi cu.
  */
-async function list({ fromDate, toDate, limit, usernames }) {
+async function list({ fromDate, toDate, limit, forExport = false, usernames }) {
   const pool = await getPool();
   // Dot ra soat sau phat hien: truoc day chi gioi han CAN TREN - 1 gia tri am (vd ?limit=-1)
   // van "truthy" nen vuot qua "|| 200", roi lam SELECT TOP (@limit) bao loi SQL. Ep ve khoang
   // [1, 1000] ro rang thay vi chi chan tren.
-  const safeLimit = Math.min(Math.max(Number(limit) || 200, 1), 1000);
+  // v4.26: `forExport` moi duoc vuot tran 1000 cua man hinh - truoc day xuat Excel cung bi cat con 1000 dong.
+  const safeLimit = Math.min(Math.max(Number(limit) || 200, 1), forExport ? MAX_EXPORT_ROWS + 1 : 1000);
   const request = pool.request().input('limit', sql.Int, safeLimit);
 
   let filter = '1 = 1';

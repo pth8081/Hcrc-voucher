@@ -5,6 +5,7 @@ const reportAccessService = require('../services/reportAccessService');
 const apiConnectionService = require('../services/apiConnectionService');
 const userVoucherSystemService = require('../services/userVoucherSystemService');
 const redemptionUnitService = require('../services/redemptionUnitService');
+const { assertWithinExportLimit } = require('../utils/exportLimit');
 
 async function resolveScope(req) {
   return reportAccessService.resolveVisibleLocationCodes({
@@ -84,7 +85,8 @@ const MAX_SUMMARY_RANGE_DAYS = 366;
 /** Doc fromDate/toDate tu query, mac dinh hom nay neu thieu, kiem tra thu tu + gioi han do rong
  * khoang ngay - dung chung cho ca Bao cao doi soat va Bao cao tong hop (cung 1 quy tac). */
 function parseBoundedDateRange(query, rangeLabel) {
-  const today = new Date().toISOString().slice(0, 10);
+  // Ngay theo gio VN (+7): toISOString() la gio UTC nen truoc 7h sang ra NGAY HOM TRUOC.
+  const today = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const fromDate = query.fromDate || today;
   const toDate = query.toDate || today;
   if (fromDate > toDate) {
@@ -138,8 +140,9 @@ async function dailyExport(req, res, next) {
       ...parseExtraFilters(req.query),
       connectionIds,
       includeUntaggedConnections,
-      maxDetailRows: reportService.MAX_EXPORT_ROWS,
+      maxDetailRows: reportService.MAX_EXPORT_ROWS + 1,
     });
+    assertWithinExportLimit(details.length, reportService.MAX_EXPORT_ROWS);
     const buffer = await reportService.buildReconciliationExcelBuffer({ summary, details });
 
     const fileName = `bao-cao-doi-soat_${fromDate}_${toDate}.xlsx`;
@@ -182,8 +185,9 @@ async function summaryExport(req, res, next) {
       ...parseExtraFilters(req.query),
       connectionIds,
       includeUntaggedConnections,
-      maxRows: summaryReportService.MAX_EXPORT_ROWS,
+      maxRows: summaryReportService.MAX_EXPORT_ROWS + 1,
     });
+    assertWithinExportLimit(data.grandTotal.count, summaryReportService.MAX_EXPORT_ROWS);
     const buffer = await summaryReportService.buildSummaryExcelBuffer(data);
 
     const fileName = `bao-cao-tong-hop_${fromDate}_${toDate}.xlsx`;
@@ -259,8 +263,9 @@ async function usedVouchersExport(req, res, next) {
       connectionIds,
       includeUntaggedConnections,
       invoiceNumber: req.query.invoiceNumber ? String(req.query.invoiceNumber).trim().slice(0, 50) : null,
-      maxRows: usedVoucherReportService.MAX_EXPORT_ROWS,
+      maxRows: usedVoucherReportService.MAX_EXPORT_ROWS + 1,
     });
+    assertWithinExportLimit(rows.length, usedVoucherReportService.MAX_EXPORT_ROWS);
     const buffer = await usedVoucherReportService.buildExcelBuffer(rows);
 
     const fileName = `voucher-da-su-dung_${fromDate || 'toanbo'}_${toDate || 'toanbo'}.xlsx`;

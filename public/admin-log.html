@@ -28,9 +28,10 @@
       <div class="tabs">
         <button type="button" class="tab-btn active" data-tab="audit">Nhật ký quản trị</button>
         <button type="button" class="tab-btn" data-tab="scan">Hoạt động quét/thu hồi</button>
+        <button type="button" class="tab-btn" data-tab="alerts">Cần xử lý</button>
       </div>
 
-      <div id="tabAudit" class="tab-panel">
+      <div data-panel="audit">
         <p class="hint">Ghi lại các thao tác quản trị: tạo tài khoản, đổi quyền, đổi lịch hiệu lực, gỡ 2FA người khác... Để trống cả 2 ô ngày để xem toàn bộ lịch sử gần nhất.</p>
         <div class="summary-filters">
           <div class="field">
@@ -54,7 +55,19 @@
         </div>
       </div>
 
-      <div id="tabScan" class="tab-panel hidden">
+      <div data-panel="alerts">
+        <p class="hint">Voucher đang lệch giữa hệ thống này và Core. <strong>Chờ Core xác nhận</strong>: khách đã dùng voucher nhưng Core chưa trừ sau 30 phút, hệ thống vẫn tự gửi lại mỗi 5 phút. <strong>Thiếu giao dịch</strong>: Core đã trừ nhưng hệ thống không ghi được (14 ngày gần nhất). Dòng sẽ tự biến mất khi đã khớp.</p>
+        <div class="table-wrap table-responsive">
+        <table>
+          <thead>
+            <tr><th>Thời gian</th><th>Loại</th><th>Mã voucher</th><th>Mệnh giá</th><th>Điểm</th><th>Người thu hồi</th><th>Hệ thống</th><th>Việc cần làm</th></tr>
+          </thead>
+          <tbody id="alertsBody"><tr><td colspan="8" class="text-muted">Đang tải...</td></tr></tbody>
+        </table>
+        </div>
+      </div>
+
+      <div data-panel="scan">
         <p class="hint">Ghi lại MỌI lần quét/kiểm tra voucher (cả thành công lẫn thất bại). Để trống cả 2 ô ngày để xem toàn bộ lịch sử gần nhất.</p>
         <div class="summary-filters">
           <div class="field">

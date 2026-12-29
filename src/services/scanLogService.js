@@ -45,12 +45,13 @@ const LOCATION_NAME_JOIN = `
   LEFT JOIN dbo.RedemptionUnits ru ON ru.LocationDetailId = ld.id
 `;
 
-async function list({ fromDate, toDate, limit, connectionName }) {
+async function list({ fromDate, toDate, limit, forExport = false, connectionName }) {
   const pool = await getPool();
   // Dot ra soat sau phat hien: truoc day chi gioi han CAN TREN (Math.min) - 1 gia tri am (vd
   // ?limit=-1) van la "truthy" nen vuot qua "|| 300", roi lam SELECT TOP (@limit) bao loi SQL
   // (TOP khong chap nhan gia tri am). Ep ve khoang [1, 1000] ro rang thay vi chi chan tren.
-  const safeLimit = Math.min(Math.max(Number(limit) || 300, 1), 1000);
+  // v4.26: `forExport` moi duoc vuot tran 1000 cua man hinh - truoc day xuat Excel cung bi cat con 1000 dong.
+  const safeLimit = Math.min(Math.max(Number(limit) || 300, 1), forExport ? MAX_EXPORT_ROWS + 1 : 1000);
   const request = pool.request().input('limit', sql.Int, safeLimit);
 
   let filter = '1 = 1';

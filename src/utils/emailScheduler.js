@@ -47,7 +47,14 @@ async function runOnce() {
   }
 }
 
+// Lich da thu gui trong ngay (ke tu luc tien trinh khoi dong) - phong truong hop da gui email nhung
+// ghi LastSentDate that bai: khong duoc gui lai moi phut trong suot khoang gui bu.
+const attemptedOn = new Map(); // scheduleId -> 'YYYY-MM-DD'
+
 async function sendOne(schedule) {
+  const today = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  if (attemptedOn.get(schedule.Id) === today) return;
+  attemptedOn.set(schedule.Id, today);
   try {
     await emailScheduleService.sendScheduleNow(schedule);
     await emailScheduleService.markSent(schedule.Id, 'SUCCESS', null);

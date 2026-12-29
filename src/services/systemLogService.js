@@ -39,23 +39,4 @@ async function logExecution({ proName, pKey, uniqueIdGroup, status, message, det
     `);
 }
 
-/**
- * Dem tong so lan dong bo THAT BAI da ghi nhan cho 1 p_key, dung de gioi han so lan
- * retry (Voucher_Exelogs.createdate chi co do phan giai theo NGAY trong schema goc,
- * nen dem theo tong so lan thay vi theo khung gio de tranh sai lech).
- */
-async function countFailedAttempts({ proName, pKey }) {
-  const pool = await getPool();
-  const result = await pool
-    .request()
-    .input('proName', sql.NVarChar(150), proName)
-    .input('pKey', sql.NVarChar(30), pKey)
-    .query(`
-      SELECT COUNT(*) AS Attempts
-      FROM dbo.Voucher_Exelogs
-      WHERE pro_name = @proName AND p_key = @pKey AND p_tatus = 'FAILED'
-    `);
-  return result.recordset[0]?.Attempts || 0;
-}
-
-module.exports = { logExecution, countFailedAttempts };
+module.exports = { logExecution };

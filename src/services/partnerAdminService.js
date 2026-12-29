@@ -397,12 +397,24 @@ async function updateOwnCompany(id, { companyCode, companyName, address }, conne
   if (!owned) throw forbidden('Cong ty nay khong thuoc pham vi quan ly cua ban');
   if (!companyCode || !String(companyCode).trim()) throw badRequest('Thieu ma cong ty');
   if (!companyName || !String(companyName).trim()) throw badRequest('Thieu ten cong ty');
+  // companyService.update() ghi de TOAN BO cot: phai truyen lai cac truong man hinh doi tac khong co
+  // (v4.26 - truoc day moi lan doi tac sua ten la mat Nhom dia diem dong bo, MST, tai khoan ngan hang...).
+  const existing = await companyService.getById(Number(id));
+  if (!existing) throw badRequest('Khong tim thay cong ty nay');
   await companyService.update(
     Number(id),
     {
       companyCode: String(companyCode).trim(),
       companyName: String(companyName).trim(),
-      address: address ? String(address).trim() : null,
+      address: address !== undefined ? (address ? String(address).trim() : null) : existing.Address,
+      contactName: existing.ContactName,
+      contactPhone: existing.ContactPhone,
+      contactEmail: existing.ContactEmail,
+      taxCode: existing.TaxCode,
+      bankAccount: existing.BankAccount,
+      bankName: existing.BankName,
+      status: existing.Status,
+      locationsGroupId: existing.LocationsGroupId,
     },
     updatedBy
   );

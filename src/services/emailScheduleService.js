@@ -8,7 +8,9 @@ const usedVoucherReportService = require('./usedVoucherReportService');
 const emailGatewayService = require('./emailGatewayService');
 const permissionService = require('./permissionService');
 const partnerAdminService = require('./partnerAdminService');
+const userScheduleService = require('./userScheduleService');
 const coreReconciliationService = require('./coreReconciliationService');
+const { assertWithinExportLimit } = require('../utils/exportLimit');
 
 const REPORT_TYPES = ['DAILY', 'SUMMARY', 'USED_VOUCHERS', 'CORE_RECONCILIATION'];
 const FREQUENCIES = ['DAILY', 'WEEKLY', 'MONTHLY'];
@@ -405,6 +407,13 @@ async function resolveScheduleScope(schedule) {
   if (!owner) {
     throw badRequest('Tai khoan tao lich nay khong con ton tai');
   }
+  // v4.26: tai khoan da xoa/het han thi khong duoc tiep tuc gui so lieu ra email ngoai.
+  try {
+    await userScheduleService.assertAccountActive(owner.UserID);
+  } catch (err) {
+    if (err.statusCode !== 403) throw err;
+    throw forbidden(`Tài khoản tạo lịch này (${owner.Username}) đã bị xóa hoặc hết hạn nên hệ thống ngừng gửi - hãy xóa lịch này và tạo lại bằng tài khoản đang hoạt động.`);
+  }
   const { codes: visibleLocationCodes } = await reportAccessService.resolveVisibleLocationCodes({
     userId: owner.UserID,
     ownLocationsDetail: owner.Locations_Detail,
@@ -490,22 +499,25 @@ async function buildReportAttachment(schedule, scope) {
 
   if (schedule.ReportType === 'DAILY') {
     const { summary, details } = await reportService.dailyReconciliation({
-      fromDate, toDate, ...extra, maxDetailRows: reportService.MAX_EXPORT_ROWS,
+      fromDate, toDate, ...extra, maxDetailRows: reportService.MAX_EXPORT_ROWS + 1,
     });
+    assertWithinExportLimit(details.length, reportService.MAX_EXPORT_ROWS);
     const buffer = await reportService.buildReconciliationExcelBuffer({ summary, details });
     return { fromDate, toDate, buffer, fileName: `bao-cao-doi-soat_${fromDate}_${toDate}.xlsx`, rowCount: details.length };
   }
   if (schedule.ReportType === 'SUMMARY') {
     const data = await summaryReportService.consolidatedReport({
-      fromDate, toDate, ...extra, maxRows: summaryReportService.MAX_EXPORT_ROWS,
+      fromDate, toDate, ...extra, maxRows: summaryReportService.MAX_EXPORT_ROWS + 1,
     });
+    assertWithinExportLimit(data.grandTotal.count, summaryReportService.MAX_EXPORT_ROWS);
     const buffer = await summaryReportService.buildSummaryExcelBuffer(data);
-    return { fromDate, toDate, buffer, fileName: `bao-cao-tong-hop_${fromDate}_${toDate}.xlsx`, rowCount: data.grandTotal ? data.grandTotal.voucherCount : 0 };
+    return { fromDate, toDate, buffer, fileName: `bao-cao-tong-hop_${fromDate}_${toDate}.xlsx`, rowCount: data.grandTotal.count };
   }
   // USED_VOUCHERS
   const rows = await usedVoucherReportService.listUsedVouchers({
-    fromDate, toDate, ...extra, maxRows: usedVoucherReportService.MAX_EXPORT_ROWS,
+    fromDate, toDate, ...extra, maxRows: usedVoucherReportService.MAX_EXPORT_ROWS + 1,
   });
+  assertWithinExportLimit(rows.length, usedVoucherReportService.MAX_EXPORT_ROWS);
   const buffer = await usedVoucherReportService.buildExcelBuffer(rows);
   return { fromDate, toDate, buffer, fileName: `voucher-da-su-dung_${fromDate}_${toDate}.xlsx`, rowCount: rows.length };
 }
@@ -557,13 +569,23 @@ async function sendScheduleNow(schedule) {
   });
 }
 
-/** Lich co DUNG GIO/NGAY voi thoi diem hien tai (gio VN) VA CHUA gui trong hom nay hay khong -
- * dung boi job nen (emailScheduler.js), chay moi phut. So sanh theo NGAY (khong phai gio chinh
- * xac) voi LastSentDate de tranh gui trung neu tien trinh khoi dong lai/tick 2 lan gan nhau trong
- * cung 1 phut - cung cach lam voi dieu kien "chua gui hom nay", khong phai khoa rieng. */
+// Lich bi lo gio (server khoi dong lai, lich truoc chay lau...) van duoc gui bu trong khoang nay.
+const LATE_SEND_WINDOW_MS = 3 * 60 * 60 * 1000;
+
+/** Lich da DEN GIO gui hom nay (gio VN) VA CHUA gui trong hom nay hay khong - dung boi job nen
+ * (emailScheduler.js), chay moi phut. So sanh theo NGAY voi LastSentDate de tranh gui trung.
+ *
+ * v4.26: truoc day phai khop DUNG PHUT, nen chi can lo 1 phut la mat bao cao ca ngay ma khong ai
+ * biet. Gio gui bu trong LATE_SEND_WINDOW_MS - tru lich vua duoc tao/sua/bat SAU gio gui (vd tao luc
+ * 8:30 cho gio gui 8:00) thi doi toi ky sau nhu nguoi dung mong doi. */
 function isDueNow(schedule, now) {
   if (!schedule.IsEnabled) return false;
-  if (schedule.SendHour !== now.getUTCHours() || schedule.SendMinute !== now.getUTCMinutes()) return false;
+  const scheduledMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), schedule.SendHour, schedule.SendMinute);
+  const lateMs = now.getTime() - scheduledMs;
+  if (lateMs < 0 || lateMs > LATE_SEND_WINDOW_MS) return false;
+  // CreatedDate/UpdatedDate ghi bang GETDATE() (gio VN doc ve thanh UTC-getters) - cung quy uoc voi `now`.
+  const lastChanged = schedule.UpdatedDate || schedule.CreatedDate;
+  if (lateMs >= 60 * 1000 && lastChanged && lastChanged.getTime() > scheduledMs) return false;
   if (schedule.Frequency === 'WEEKLY' && schedule.WeekDay !== now.getUTCDay()) return false;
   if (schedule.Frequency === 'MONTHLY' && schedule.MonthDay !== now.getUTCDate()) return false;
   // LastSentDate duoc markSent() luu bang nowVn() (khong phai GETDATE()) - da la gia tri "gio VN

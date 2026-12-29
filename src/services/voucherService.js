@@ -4,6 +4,7 @@ const systemLogService = require('./systemLogService');
 const locationService = require('./locationService');
 const userVoucherSystemService = require('./userVoucherSystemService');
 const apiConnectionService = require('./apiConnectionService');
+const criticalAlertService = require('./criticalAlertService');
 const { generateTransNum } = require('../utils/transNum');
 const guessGuard = require('../utils/guessGuard');
 const redeemRateLimit = require('../utils/redeemRateLimit');
@@ -221,6 +222,31 @@ function isExpiredByDate(expiryDateStr) {
   return todayDayMs > expiryDayMs;
 }
 
+/** Ma THAT SU duoc ghi vao VOUCHER_SYNC.Voucher_Code: uu tien serial Core tra ve (ma quet cua 1 so
+ * he thong co them tien to "C", vd "CE34000097607" -> "E34000097607"). */
+function resolveSyncCode(voucherCode, coreResult) {
+  return String((coreResult && coreResult.voucherSerial) || voucherCode || '').trim();
+}
+
+/**
+ * Core bao "con dung duoc" nhung tra THIEU thong tin can de ghi so dung (v4.26) -> khong cho thu hoi.
+ * Truoc day van thu hoi: thieu menh gia thi ghi 0d, thieu serial thi ma bi cat con 12 ky tu (sai ma,
+ * va 2 voucher khac nhau o ky tu cuoi bi coi la trung). Tra ve mo ta loi, hoac null neu du.
+ * valueAmt === undefined nghia la ket noi KHONG khai bao o "menh gia" (chu dong bo trong) - khong chan.
+ */
+function describeIncompleteCoreData(voucherCode, coreResult) {
+  if (coreResult.valueAmt !== undefined && !(Number(coreResult.valueAmt) > 0)) {
+    return `menh gia khong hop le (${coreResult.valueAmt})`;
+  }
+  const code = resolveSyncCode(voucherCode, coreResult);
+  if (code.length > VOUCHER_SYNC_REAL_WIDTH.voucherCode) {
+    return `ma voucher ghi so "${code}" dai hon ${VOUCHER_SYNC_REAL_WIDTH.voucherCode} ky tu (Core ${coreResult.voucherSerial ? 'tra serial qua dai' : 'khong tra serial'})`;
+  }
+  return null;
+}
+const INCOMPLETE_DATA_STATUS = 'INCOMPLETE_DATA';
+const INCOMPLETE_DATA_MESSAGE = 'Hệ thống phát hành trả thiếu thông tin của voucher này (mệnh giá hoặc số serial) nên chưa thể thu hồi. Voucher chưa bị trừ - vui lòng báo quản trị viên.';
+
 /**
  * Buoc 1: Quet ma -> doi chieu voi Core API xem voucher da tieu hay chua.
  * KHONG lam thay doi trang thai voucher, chi doc + ghi log.
@@ -332,6 +358,42 @@ async function checkVoucher({ voucherCode, user, scanMethod, connectionId: reque
         canRedeem: false,
         status: VOUCHER_STATUS.EXPIRED,
         message: 'Voucher nay da het han su dung. Vui long quet ma voucher khac.',
+      };
+    }
+
+    const incomplete = describeIncompleteCoreData(voucherCode, result);
+    if (incomplete) {
+      await logScan({
+        user,
+        voucherCode,
+        scanMethod,
+        action: 'CHECK',
+        resultStatus: INCOMPLETE_DATA_STATUS,
+        valueAmt: result.valueAmt,
+        expiryDate: result.expiryDate,
+        message: `Khong cho thu hoi: Core tra thieu du lieu - ${incomplete}`,
+        connectionName: result.connectionName,
+      });
+      return { canRedeem: false, status: INCOMPLETE_DATA_STATUS, message: INCOMPLETE_DATA_MESSAGE };
+    }
+
+    // Voucher da thu hoi qua app nhung con CHO DONG BO thi Core van bao UNUSED - phai tra lai theo ma
+    // duoc ghi so (khac ma quet neu co tien to "C", nen buoc tra cuu dau ham khong thay).
+    const syncCode = resolveSyncCode(voucherCode, result);
+    if (syncCode !== voucherCode && (await findLocalRedemption(syncCode))) {
+      await logScan({
+        user,
+        voucherCode,
+        scanMethod,
+        action: 'CHECK',
+        resultStatus: VOUCHER_STATUS.USED,
+        message: 'Da thu hoi truoc do qua app (co ban ghi VOUCHER_SYNC), Core chua cap nhat',
+        connectionName: result.connectionName,
+      });
+      return {
+        canRedeem: false,
+        status: VOUCHER_STATUS.USED,
+        message: 'Voucher nay da duoc su dung. Vui long quet ma voucher khac.',
       };
     }
 
@@ -460,6 +522,22 @@ async function redeemOneVoucher({ voucherCode, user, scanMethod, clientIp, conne
       };
     }
 
+    const incomplete = describeIncompleteCoreData(voucherCode, precheck);
+    if (incomplete) {
+      await logScan({
+        user,
+        voucherCode,
+        scanMethod,
+        action: 'REDEEM',
+        resultStatus: INCOMPLETE_DATA_STATUS,
+        clientIp,
+        expiryDate: precheck.expiryDate,
+        message: `Tu choi thu hoi: Core tra thieu du lieu - ${incomplete}`,
+        connectionName: precheck.connectionName,
+      });
+      return { success: false, status: INCOMPLETE_DATA_STATUS, message: INCOMPLETE_DATA_MESSAGE };
+    }
+
     const transNum = generateTransNum();
 
     let outcome;
@@ -478,29 +556,36 @@ async function redeemOneVoucher({ voucherCode, user, scanMethod, clientIp, conne
         // (chinh tinh huong "khong duoc am tham nuot loi" ma tinh nang nay sinh ra de tranh - da bi
         // 1 dot ra soat sau phat hien). Bao boc rieng, co console.error lam kenh du phong cuoi
         // cung (luon co trong log tien trinh du DB co con song hay khong).
-        try {
-          await systemLogService.logExecution({
+        //
+        // v4.26: 2 noi ghi doc lap nhau (truoc day noi dau loi la noi sau khong duoc ghi), va gui
+        // email cho quan tri ngay - khong cho ket qua, khong duoc lam cham/hong phan hoi cho quay.
+        criticalAlertService.notifyUnrecorded({ voucherCode, transNum, username: user && user.username, message: err.message });
+        const alertWrites = await Promise.allSettled([
+          systemLogService.logExecution({
             proName: SYNC_PROC_NAME,
             pKey: transNum,
             uniqueIdGroup: voucherCode,
             status: 'CRITICAL',
             message: `Core da xac nhan thu hoi thanh cong (transRef=${err.coreTransRef || 'khong co'}) nhung ghi VOUCHER_SYNC that bai: ${err.message}. CAN DOI SOAT THU CONG NGAY - khong duoc quet lai ma nay qua app.`,
             syncRecord: 0,
-          });
-          await logScan({
+          }),
+          logScan({
             user,
             voucherCode,
             scanMethod,
             action: 'REDEEM',
             resultStatus: 'ERROR_UNRECORDED',
+            valueAmt: precheck.valueAmt,
             clientIp,
-            message: `Core da xac nhan thu hoi nhung ghi VOUCHER_SYNC loi: ${err.message}`,
+            message: `Core da xac nhan thu hoi (transNum=${transNum}, transRef=${err.coreTransRef || 'khong co'}) nhung ghi VOUCHER_SYNC loi: ${err.message}`,
             connectionName: precheck.connectionName,
-          });
-        } catch (alertErr) {
+          }),
+        ]);
+        const failedWrites = alertWrites.filter((w) => w.status === 'rejected');
+        if (failedWrites.length) {
           // eslint-disable-next-line no-console
           console.error(
-            `[CRITICAL][KHONG GHI DUOC CANH BAO VAO DB] Core da xac nhan thu hoi THANH CONG cho voucher=${voucherCode}, transNum=${transNum}, transRef=${err.coreTransRef || 'khong co'}, user=${user && user.username}, nhung ca buoc ghi VOUCHER_SYNC LAN buoc ghi canh bao vao DB deu that bai. Loi ghi VOUCHER_SYNC goc: ${err.message}. Loi ghi canh bao: ${alertErr.message}. CAN DOI SOAT THU CONG NGAY.`
+            `[CRITICAL][KHONG GHI DUOC CANH BAO VAO DB] Core da xac nhan thu hoi THANH CONG cho voucher=${voucherCode}, transNum=${transNum}, transRef=${err.coreTransRef || 'khong co'}, user=${user && user.username}. Loi ghi VOUCHER_SYNC goc: ${err.message}. Loi ghi canh bao (${failedWrites.length}/2): ${failedWrites.map((w) => w.reason.message).join(' | ')}. CAN DOI SOAT THU CONG NGAY.`
           );
         }
         const critErr = new Error('Core da xac nhan thu hoi thanh cong nhung he thong ghi nhan cuc bo bi loi.');
@@ -792,6 +877,8 @@ async function redeemAndInsertGuarded({ user, transNum, voucherCode, precheck, c
   // admin tu gan o man "Don vi thu hoi") - null neu Cong ty chua duoc gan, giu nguyen hanh vi cu.
   const groupInfo = await locationService.getGroupInfoByLocationCode(user.locationsDetail);
 
+  const syncVoucherCode = truncateForSync(resolveSyncCode(voucherCode, precheck), 'voucherCode', { voucherCode, transNum });
+
   const transaction = new sql.Transaction(pool);
   await transaction.begin();
 
@@ -804,7 +891,7 @@ async function redeemAndInsertGuarded({ user, transNum, voucherCode, precheck, c
     // vi gio khoa nay phai bao trum ca thoi gian cho Core phan hoi, khong chi buoc ghi DB.
     const lockResult = await transaction
       .request()
-      .input('resource', sql.NVarChar(255), `voucher-redeem:${voucherCode}`)
+      .input('resource', sql.NVarChar(255), `voucher-redeem:${syncVoucherCode}`)
       .query(`
         DECLARE @lockResult INT;
         EXEC @lockResult = sp_getapplock @Resource = @resource, @LockMode = 'Exclusive',
@@ -820,8 +907,8 @@ async function redeemAndInsertGuarded({ user, transNum, voucherCode, precheck, c
     // KHONG BAO GIO khop voi gia tri da cat ngan dang luu, lam mat tac dung chong trung hoan
     // toan cho cac he thong co ma quet dang "C" + serial (vd Fuji). Uu tien voucherSerial Core
     // tra ve (da xac nhan la gia tri dung - xem ghi chu VOUCHER_SYNC_REAL_WIDTH o tren), chi
-    // fallback ve ma quet goc neu Core khong tra ve serial.
-    const syncVoucherCode = truncateForSync(precheck.voucherSerial || voucherCode, 'voucherCode', { voucherCode, transNum });
+    // fallback ve ma quet goc neu Core khong tra ve serial. Khoa o tren cung dung CHINH ma nay, de
+    // cung 1 voucher quet bang 2 dang ("CE..."/"E...") van xep hang chung 1 khoa.
     const existing = await transaction
       .request()
       .input('voucherCode', sql.NVarChar(VOUCHER_SYNC_REAL_WIDTH.voucherCode), syncVoucherCode)

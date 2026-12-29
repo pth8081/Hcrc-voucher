@@ -3,7 +3,7 @@
 // luon phai qua mang that de xac minh voi Core, tranh mo lai dung rui ro double-spend
 // da duoc chan o tang nghiep vu (xem voucherService.js).
 
-const CACHE_NAME = 'hcrc-shell-v9';
+const CACHE_NAME = 'hcrc-shell-v10';
 
 const PRECACHE_URLS = [
   '/login.html',

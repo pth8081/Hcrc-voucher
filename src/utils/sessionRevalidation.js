@@ -23,7 +23,7 @@ async function getFreshUserState(userId) {
     .request()
     .input('userId', sql.Int, userId)
     .query(`
-      SELECT u.status AS role, s.ActiveFrom, s.ActiveUntil, ISNULL(s.IsDeleted, 0) AS isDeleted,
+      SELECT u.status AS role, u.Locations_Group AS locationsGroup, u.Locations_Detail AS locationsDetail, s.ActiveFrom, s.ActiveUntil, ISNULL(s.IsDeleted, 0) AS isDeleted,
              p.PasswordVersion AS passwordVersion, p.SessionVersion AS sessionVersion
       FROM dbo.Users u
       LEFT JOIN dbo.UserAccountSchedule s ON s.UserId = u.UserID
@@ -35,6 +35,8 @@ async function getFreshUserState(userId) {
     ? {
         exists: true,
         role: row.role,
+        locationsGroup: row.locationsGroup,
+        locationsDetail: row.locationsDetail,
         isDeleted: !!row.isDeleted,
         activeState: userScheduleService.evaluate({ ActiveFrom: row.ActiveFrom, ActiveUntil: row.ActiveUntil }).state,
         // Doi chieu voi "passwordVersion" nhung san trong JWT luc cap (authService.js#issueSession)
