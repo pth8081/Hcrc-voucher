@@ -47,12 +47,18 @@ const batchGrandTotal = document.getElementById('batchGrandTotal');
 const batchContinueBtn = document.getElementById('batchContinueBtn');
 const batchRetryBtn = document.getElementById('batchRetryBtn');
 const batchRetryNotice = document.getElementById('batchRetryNotice');
+const batchUnansweredNotice = document.getElementById('batchUnansweredNotice');
 
 const MAX_BATCH_SIZE = 20; // khop voi gioi han server (voucherService.js#MAX_BATCH_SIZE)
 let batchItems = []; // { voucherCode, valueAmt, voucherSerial }
 // Lan thu hoi dang hien ket qua: { results, invoiceNumber, connectionId, connectionName, scanMethod }.
 // Giu lai de "Thu lai" gui DUNG he thong/so hoa don cu, du nguoi dung da doi o chon tren man hinh.
 let lastBatch = null;
+// Ma da gui thu hoi nhung man hinh KHONG nhan duoc tra loi (mat mang tai quay): app co the da ghi nhan.
+// Lan gui sau bao cho server biet, de tra ve "da thu hoi thanh cong" thay vi "da duoc su dung".
+const unansweredCodes = new Set();
+const UNANSWERED_NOTICE = '<strong>Mất mạng, chưa rõ voucher đã thu hồi hay chưa.</strong> Kiểm tra mạng rồi bấm lại. Nếu lần trước đã thu hồi, hệ thống sẽ tự nhận ra và không trừ 2 lần.';
+batchUnansweredNotice.innerHTML = UNANSWERED_NOTICE;
 
 // Chi chap nhan du lieu quet (may quet HID hoac camera), khong cho phep go tay/dan/keo-tha.
 // May quet HID gia lap ban phim that nen khong the chan bang thuoc tinh readonly - thay vao do
@@ -350,6 +356,7 @@ function clearBatchList() {
 }
 
 function renderBatchList() {
+  batchUnansweredNotice.classList.toggle('hidden', !batchItems.some((it) => unansweredCodes.has(it.voucherCode)));
   if (!batchItems.length) {
     batchList.innerHTML = '<p class="text-muted">Chưa quét voucher nào. Quét mã để thêm vào danh sách.</p>';
     batchTotal.classList.add('hidden');
@@ -364,10 +371,10 @@ function renderBatchList() {
     <div class="batch-row">
       <div class="batch-row-main">
         <span class="batch-row-code">${escapeHtml(it.voucherCode)}</span>
-        <span class="batch-row-amt">Chưa sử dụng — mệnh giá ${fmtMoney(it.valueAmt)}</span>
+        <span class="batch-row-amt">Mệnh giá ${fmtMoney(it.valueAmt)}</span>
       </div>
       <div class="batch-row-right">
-        <span class="status-badge status-unused">CHƯA SỬ DỤNG</span>
+        ${unansweredCodes.has(it.voucherCode) ? '<span class="status-badge status-other">CHƯA RÕ</span>' : '<span class="status-badge status-unused">CHƯA SỬ DỤNG</span>'}
         <button type="button" class="batch-mini-x" data-remove="${escapeHtml(it.voucherCode)}" title="Bỏ voucher này khỏi danh sách">✕</button>
       </div>
     </div>`
@@ -452,6 +459,7 @@ async function confirmRedeem() {
     invoiceNumberInput.value = '';
     batchListCard.classList.add('hidden');
   } catch (err) {
+    renderBatchList();
     showToast(err.message);
   } finally {
     batchRedeemAllBtn.disabled = false;
@@ -460,15 +468,28 @@ async function confirmRedeem() {
 }
 
 async function submitRedeem(batch, voucherCodes) {
-  const results = await apiFetch('/vouchers/redeem-batch', {
-    method: 'POST',
-    body: JSON.stringify({
-      voucherCodes,
-      scanMethod: batch.scanMethod,
-      connectionId: batch.connectionId,
-      invoiceNumber: batch.invoiceNumber,
-    }),
-  });
+  let results;
+  try {
+    results = await apiFetch('/vouchers/redeem-batch', {
+      method: 'POST',
+      body: JSON.stringify({
+        voucherCodes,
+        resubmittedCodes: voucherCodes.filter((c) => unansweredCodes.has(c)),
+        scanMethod: batch.scanMethod,
+        connectionId: batch.connectionId,
+        invoiceNumber: batch.invoiceNumber,
+      }),
+    });
+    if (!Array.isArray(results)) throw new Error('Không đọc được trả lời từ máy chủ');
+  } catch (err) {
+    // Loi 4xx la server da tra loi ro rang; mat mang/5xx thi khong biet da ghi nhan hay chua.
+    if (!err.statusCode || err.statusCode >= 500) {
+      voucherCodes.forEach((c) => unansweredCodes.add(c));
+      throw new Error('Mất mạng, chưa rõ voucher đã thu hồi hay chưa. Kiểm tra mạng rồi bấm lại.');
+    }
+    throw err;
+  }
+  voucherCodes.forEach((c) => unansweredCodes.delete(c));
   results.forEach((r) => {
     if (r.success) {
       addRecentRow({
@@ -477,7 +498,7 @@ async function submitRedeem(batch, voucherCodes) {
         connectionName: r.connectionName || batch.connectionName,
         valueAmt: r.valueAmt,
         transNum: r.transNum,
-        invoiceNumber: batch.invoiceNumber,
+        invoiceNumber: r.alreadyRecorded ? r.invoiceNumber : batch.invoiceNumber,
       });
     }
   });
@@ -532,11 +553,13 @@ function renderBatchResult() {
   batchRetryBtn.classList.toggle('hidden', !waiting.length);
   batchContinueBtn.textContent = waiting.length ? 'Bỏ qua, quét voucher mới' : 'Quét voucher mới';
   if (waiting.length) {
-    batchRetryNotice.innerHTML = `<strong>${waiting.length} voucher CHƯA được thu hồi</strong> vì hệ thống voucher chưa xác nhận. Đừng trừ tiền cho khách, hãy bấm "Thử lại" cho đến khi thành công.`;
+    batchRetryNotice.innerHTML = waiting.some((r) => unansweredCodes.has(r.voucherCode))
+      ? UNANSWERED_NOTICE
+      : `<strong>${waiting.length} voucher CHƯA được thu hồi</strong> vì hệ thống voucher chưa xác nhận. Đừng trừ tiền cho khách, hãy bấm "Thử lại" cho đến khi thành công.`;
     batchRetryBtn.textContent = `Thử lại ${waiting.length} voucher`;
   }
 
-  if (invoiceNumber && success.length) {
+  if (invoiceNumber && success.some((r) => !r.alreadyRecorded)) {
     invoiceResultLine.classList.remove('hidden');
     invoiceResultLine.innerHTML = `Đã lưu theo số hóa đơn: <strong>${escapeHtml(invoiceNumber)}</strong> — bạn tra cứu lại được trong báo cáo "Voucher đã sử dụng".`;
   } else {

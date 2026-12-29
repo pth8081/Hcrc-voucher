@@ -294,6 +294,20 @@ async function checkVoucher({ voucherCode, user, scanMethod, connectionId: reque
       };
     }
 
+    const own = await findOwnRecentRedemption(voucherCode, user);
+    if (own) {
+      guessGuard.recordResult(user.userId, true);
+      await logScan({
+        user,
+        voucherCode,
+        scanMethod,
+        action: 'CHECK',
+        resultStatus: VOUCHER_STATUS.USED,
+        message: `Chinh tai khoan nay vua thu hoi (TRANS_NUM ${own.transNum}), khong can goi Core`,
+      });
+      return { canRedeem: false, status: VOUCHER_STATUS.USED, message: own.message };
+    }
+
     const localRedeemed = await withDiagnostic('tra cuu da thu hoi cuc bo (VOUCHER_SYNC)', () => findLocalRedemption(voucherCode));
     if (localRedeemed) {
       guessGuard.recordResult(user.userId, true);
@@ -598,7 +612,7 @@ async function redeemOnCore({ voucherCode, syncCode, user, transNum, precheck, c
  * chu cua no), nen goi long nhau se bi chinh no tu choi vi nhin tu goc SQL Server la 2 "session"
  * khac nhau dang tranh chap cung 1 khoa, du cung 1 tai khoan/1 request logic).
  */
-async function redeemOneVoucher({ voucherCode, user, scanMethod, clientIp, connectionId: requestedConnectionId, invoiceNumber }) {
+async function redeemOneVoucher({ voucherCode, user, scanMethod, clientIp, connectionId: requestedConnectionId, invoiceNumber, isResubmit = false }) {
   {
     const connectionId = await withDiagnostic('xac dinh he thong voucher duoc phep dung', () =>
       resolveAllowedConnectionId(user.userId, requestedConnectionId)
@@ -622,6 +636,26 @@ async function redeemOneVoucher({ voucherCode, user, scanMethod, clientIp, conne
         status: 'EXCLUDED',
         message: 'Ma voucher nay khong hop le cho he thong dang chon.',
       };
+    }
+
+    // Tra truoc khi hoi Core, de tra loi dung ca khi Core dang mat ket noi. Chi coi la THANH CONG khi man
+    // hinh bao day la lan gui lai (lan truoc khong nhan duoc tra loi); con lai chi noi ro ly do. Ca 2
+    // truong hop deu KHONG ghi them gi.
+    const own = await findOwnRecentRedemption(voucherCode, user);
+    if (own) {
+      await logScan({
+        user,
+        voucherCode,
+        scanMethod,
+        action: 'REDEEM',
+        resultStatus: VOUCHER_STATUS.USED,
+        clientIp,
+        message: `Khong ghi them: chinh tai khoan nay vua thu hoi (transNum=${own.transNum})${isResubmit ? ', gui lai do mat mang tai quay' : ''}`,
+        connectionName: own.connectionName,
+      });
+      return isResubmit
+        ? { success: true, status: 'REDEEMED', alreadyRecorded: true, ...own }
+        : { success: false, status: VOUCHER_STATUS.USED, message: own.message };
     }
 
     // Kiem tra lai ngay truoc khi tieu de tranh doi tac bam xac nhan sau khi da co nguoi khac tieu truoc.
@@ -856,7 +890,7 @@ function sanitizeInvoiceNumber(raw) {
   return trimmed ? trimmed.slice(0, MAX_INVOICE_NUMBER_LEN) : null;
 }
 
-async function redeemVoucherBatch({ voucherCodes, user, scanMethod, clientIp, connectionId, invoiceNumber: rawInvoiceNumber }) {
+async function redeemVoucherBatch({ voucherCodes, resubmittedCodes = [], user, scanMethod, clientIp, connectionId, invoiceNumber: rawInvoiceNumber }) {
   await assertUserHasCompany(user);
   if (!Array.isArray(voucherCodes) || !voucherCodes.length) {
     const err = new Error('Danh sach ma voucher rong');
@@ -889,6 +923,9 @@ async function redeemVoucherBatch({ voucherCodes, user, scanMethod, clientIp, co
   guessGuard.assertNotLocked(user.userId);
   redeemRateLimit.assertNotLocked(user.userId);
 
+  // Cac ma man hinh da gui o lan truoc nhung khong nhan duoc tra loi (mat mang tai quay).
+  const resubmitted = new Set(resubmittedCodes.map((c) => String(c || '').trim()));
+
   return withUserScanLock(user.userId, async () => {
     const results = [];
     let skipRemaining = null;
@@ -914,7 +951,7 @@ async function redeemVoucherBatch({ voucherCodes, user, scanMethod, clientIp, co
       }
 
       try {
-        const { coreDown, ...outcome } = await redeemOneVoucher({ voucherCode, user, scanMethod, clientIp, connectionId, invoiceNumber });
+        const { coreDown, ...outcome } = await redeemOneVoucher({ voucherCode, user, scanMethod, clientIp, connectionId, invoiceNumber, isResubmit: resubmitted.has(voucherCode) });
         isCoreDown = !!coreDown;
         results.push({ voucherCode, ...outcome });
       } catch (err) {
@@ -943,6 +980,42 @@ async function findLocalRedemption(voucherCode) {
       ORDER BY Created_Date DESC
     `);
   return result.recordset[0] || null;
+}
+
+// Khop voi thoi gian mot thu ngan con dung o man hinh do de bam lai sau khi mat mang.
+const OWN_REDEMPTION_MINUTES = 30;
+
+/** Giao dich CHINH tai khoan nay vua ghi nhan cho ma nay (v4.30). Mang o quay mat dung luc bam thu hoi thi
+ * app da ghi nhan ma man hinh khong nhan duoc tra loi - can noi ro thay vi bao "da duoc su dung".
+ * Chua hoi Core nen chua co serial: ma quet dang "C" + 12 ky tu thi lay 12 ky tu cuoi. */
+async function findOwnRecentRedemption(voucherCode, user) {
+  const pool = await getPool();
+  const { recordset } = await pool
+    .request()
+    .input('voucherCode', sql.NVarChar(24), voucherCode)
+    .input('syncCode', sql.NVarChar(24), voucherCode.slice(-VOUCHER_SYNC_REAL_WIDTH.voucherCode))
+    .input('userId', sql.Int, user.userId)
+    .input('minutes', sql.Int, OWN_REDEMPTION_MINUTES)
+    .query(`
+      SELECT TOP 1 v.TRANS_NUM, v.VALUE_AMT, CONVERT(VARCHAR(5), v.Created_Date, 108) AS RedeemedTime,
+        c.ConnectionName, i.InvoiceNumber
+      FROM dbo.VOUCHER_SYNC v
+      LEFT JOIN dbo.VoucherRedemptionConnections c ON c.TransNum = v.TRANS_NUM
+      LEFT JOIN dbo.VoucherRedemptionInvoices i ON i.TransNum = v.TRANS_NUM
+      WHERE v.Voucher_Code IN (@voucherCode, @syncCode) AND v.userid = @userId
+        AND v.Computer_name = 'PARTNER_REDEMPTION_APP' AND v.Status = 'REDEEMED'
+        AND v.Created_Date > DATEADD(MINUTE, -@minutes, GETDATE())
+      ORDER BY v.Created_Date DESC
+    `);
+  const row = recordset[0];
+  if (!row) return null;
+  return {
+    transNum: String(row.TRANS_NUM).trim(),
+    valueAmt: Number(row.VALUE_AMT),
+    connectionName: row.ConnectionName,
+    invoiceNumber: row.InvoiceNumber || null,
+    message: `Voucher này bạn vừa thu hồi thành công lúc ${row.RedeemedTime}${row.InvoiceNumber ? ` (số hóa đơn ${row.InvoiceNumber})` : ''}, đã có trong báo cáo.`,
+  };
 }
 
 /** Ep valueAmt ve 1 so hop le, an toan de ghi vao cot Numeric(18,2) - Core la he thong ngoai
