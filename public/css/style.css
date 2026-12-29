@@ -292,6 +292,18 @@ button:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
 .tab-btn:hover { color: var(--ink-900); }
 .tab-btn.active { color: var(--primary-dark); border-bottom-color: var(--primary); }
 
+.system-alert {
+  display: block;
+  padding: 10px 20px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+.system-alert:hover { text-decoration: underline; }
+
 .tab-count {
   margin-left: 6px;
   padding: 1px 8px;
@@ -714,6 +726,7 @@ tbody tr:hover { background: var(--ink-100); }
 .ml-2 { margin-left: 2px; }
 .ml-4 { margin-left: 4px; }
 .ml-6 { margin-left: 6px; }
+.nowrap { white-space: nowrap; }
 .fw-normal { font-weight: 400; }
 .fw-600 { font-weight: 600; }
 .checkbox-inline { display: flex; align-items: center; gap: 6px; font-weight: 400; margin: 6px 0; }

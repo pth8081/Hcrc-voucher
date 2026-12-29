@@ -49,6 +49,12 @@ async function apiFetch(path, options = {}) {
   return body.data;
 }
 
+/** Ngay hom nay theo gio Viet Nam, dang YYYY-MM-DD. KHONG dung toISOString() truc tiep: do la gio
+ * UTC nen truoc 7h sang se ra ngay hom truoc. */
+function todayVn() {
+  return new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
 function requireAuth() {
   if (!getToken()) {
     window.location.href = '/login.html';

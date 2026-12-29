@@ -1,6 +1,7 @@
 const partnerAdminService = require('../services/partnerAdminService');
 const auditLogService = require('../services/auditLogService');
 const scanLogService = require('../services/scanLogService');
+const { assertWithinExportLimit } = require('../utils/exportLimit');
 
 async function list(req, res, next) {
   try {
@@ -397,7 +398,8 @@ async function auditLogExport(req, res, next) {
     const usernames = await scopedUsernames(req);
     const fromDate = req.query.fromDate || null;
     const toDate = req.query.toDate || null;
-    const rows = await auditLogService.list({ fromDate, toDate, limit: auditLogService.MAX_EXPORT_ROWS, usernames });
+    const rows = await auditLogService.list({ fromDate, toDate, limit: auditLogService.MAX_EXPORT_ROWS + 1, forExport: true, usernames });
+    assertWithinExportLimit(rows.length, auditLogService.MAX_EXPORT_ROWS);
     const buffer = await auditLogService.buildExcelBuffer(rows);
     const fileName = `nhat-ky-quan-tri_${req.partnerAdminConnectionName}_${fromDate || 'toanbo'}_${toDate || 'toanbo'}.xlsx`;
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -426,7 +428,8 @@ async function scanLogExport(req, res, next) {
   try {
     const fromDate = req.query.fromDate || null;
     const toDate = req.query.toDate || null;
-    const rows = await scanLogService.list({ fromDate, toDate, limit: scanLogService.MAX_EXPORT_ROWS, connectionName: req.partnerAdminConnectionName });
+    const rows = await scanLogService.list({ fromDate, toDate, limit: scanLogService.MAX_EXPORT_ROWS + 1, forExport: true, connectionName: req.partnerAdminConnectionName });
+    assertWithinExportLimit(rows.length, scanLogService.MAX_EXPORT_ROWS);
     const buffer = await scanLogService.buildExcelBuffer(rows);
     const fileName = `hoat-dong-quet-thu-hoi_${req.partnerAdminConnectionName}_${fromDate || 'toanbo'}_${toDate || 'toanbo'}.xlsx`;
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');

@@ -8,7 +8,7 @@ const exportBtn = document.getElementById('exportBtn');
 
 // v3.84: mac dinh "hom nay -> hom nay" (dong bo voi 2 bao cao con lai) - truoc day la "dau thang
 // -> hom nay", theo yeu cau nguoi dung.
-const today = new Date().toISOString().slice(0, 10);
+const today = todayVn();
 fromDateInput.value = today;
 toDateInput.value = today;
 

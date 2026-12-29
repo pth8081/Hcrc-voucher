@@ -65,7 +65,14 @@ async function authenticate(req, res, next) {
     // Luon dung role MOI NHAT tu CSDL cho cac buoc phan quyen phia sau (requireAdmin,
     // requireFeature...), khong tin role "chup" cu trong token - dong thoi vo hieu hoa viec
     // ha quyen 1 admin xuong nhan vien nhung token cu van con duoc coi la admin.
-    req.user = { ...payload, role: state.role };
+    // v4.26: tuong tu voi diem tieu - truoc day lay gia tri "chup" luc dang nhap nen nhan vien duoc
+    // chuyen diem van thu hoi vao DIEM CU (sai doanh thu, sai pham vi bao cao) cho den khi dang nhap lai.
+    req.user = {
+      ...payload,
+      role: state.role,
+      locationsGroup: state.locationsGroup,
+      locationsDetail: state.locationsDetail,
+    };
     return next();
   } catch (err) {
     return next(err);

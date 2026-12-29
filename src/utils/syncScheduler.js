@@ -1,5 +1,6 @@
 const logger = require('./logger');
 const { processPendingSyncs } = require('../services/syncRetryService');
+const criticalAlertService = require('../services/criticalAlertService');
 
 let timer = null;
 let running = false;
@@ -10,7 +11,7 @@ let running = false;
  *   SYNC_RETRY_ENABLED=true|false        (mac dinh true)
  *   SYNC_RETRY_INTERVAL_MINUTES=5        (chu ky chay, phut)
  *   SYNC_RETRY_BATCH_SIZE=20             (so ban ghi toi da moi lot)
- *   SYNC_RETRY_MAX_ATTEMPTS=20           (so lan thu lai toi da/1 ban ghi)
+ *   SYNC_RETRY_MAX_ATTEMPTS=20           (so lan Core TU CHOI toi da/1 ban ghi, khong tinh loi ket noi)
  */
 function startSyncScheduler() {
   const enabled = (process.env.SYNC_RETRY_ENABLED ?? 'true') === 'true';
@@ -48,6 +49,7 @@ async function runOnce() {
     if (result.processed > 0) {
       logger.info(result, 'Sync retry job hoan tat 1 lot');
     }
+    await criticalAlertService.notifyStuck();
   } catch (err) {
     logger.error({ err }, 'Sync retry job loi khong mong doi');
   } finally {

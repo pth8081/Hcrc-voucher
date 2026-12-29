@@ -2,6 +2,7 @@ const bcrypt = require('bcryptjs');
 const { sql, getPool } = require('../config/db');
 const permissionService = require('./permissionService');
 const passwordPolicyService = require('./passwordPolicyService');
+const sessionRevalidation = require('../utils/sessionRevalidation');
 
 function badRequest(message) {
   const err = new Error(message);
@@ -92,6 +93,7 @@ async function updateLocation(userId, locationsDetail) {
     .input('userId', sql.Int, userId)
     .input('locationsDetail', sql.NVarChar(20), locationsDetail || null)
     .query('UPDATE dbo.Users SET Locations_Detail = @locationsDetail WHERE UserID = @userId');
+  sessionRevalidation.invalidate(userId); // co hieu luc ngay voi phien dang mo, xem middleware/auth.js
 }
 
 /** Sua ho ten va/hoac dat lai mat khau cho 1 tai khoan DA CO SAN (nut "Sua" o man hinh Tai

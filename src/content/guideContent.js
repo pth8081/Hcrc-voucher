@@ -516,12 +516,16 @@ trị) chọn danh sách công ty được phép xem, rồi gán tài khoản đ
 cột "Nhóm quyền xem báo cáo").</p>
 
 <h2>6. Nhật ký hệ thống (menu Quản trị -&gt; Nhật ký hệ thống)</h2>
-<p>2 tab trên cùng 1 trang:</p>
+<p>3 tab trên cùng 1 trang:</p>
 <ul>
   <li><strong>Nhật ký quản trị</strong>: ghi lại AI đã tạo tài khoản/đổi quyền/đổi lịch hiệu
     lực/gỡ 2FA người khác..., lúc nào.</li>
   <li><strong>Hoạt động quét/thu hồi</strong>: nhật ký TOÀN BỘ lần quét/kiểm tra của nhân viên
     (cả thành công lẫn thất bại), lọc theo ngày.</li>
+  <li><strong>Cần xử lý</strong>: voucher đang lệch giữa hệ thống này và Core - Core chưa xác nhận
+    sau 30 phút, hoặc Core đã trừ nhưng thiếu giao dịch. Khi có voucher như vậy, quản trị thấy dải
+    cảnh báo đỏ dưới thanh menu, và nhận email nếu tài khoản có khai báo email (và đã thiết lập
+    máy chủ gửi email).</li>
 </ul>
 
 <h2>7. Gửi báo cáo qua email (SMTP + lịch gửi tự động)</h2>
@@ -559,7 +563,8 @@ người nhận"), không cần chia sẻ tài khoản chỉ để lấy báo c�
 </ul>
 <p>Danh sách lịch: <strong>Sửa / Gửi ngay / Tắt-Bật / Xóa</strong>. Quản trị đầy đủ thấy
 <strong>toàn bộ</strong> lịch của mọi tài khoản; tài khoản khác (kể cả "Quản trị đối tác")
-<strong>chỉ thấy lịch do chính mình tạo</strong>.</p>
+<strong>chỉ thấy lịch do chính mình tạo</strong>. Lịch của tài khoản đã xóa/hết hạn sẽ ngừng gửi. Nếu
+lỡ giờ (máy chủ khởi động lại...), hệ thống tự gửi bù trong vòng 3 giờ.</p>
 <p class="hint"><strong>Phạm vi dữ liệu gửi đi luôn được tính lại TƯƠI ngay tại thời điểm gửi</strong>
 theo đúng quyền hiện tại của người tạo lịch - không cố định từ lúc tạo. Nếu quyền xem của người
 đó bị thu hẹp/thu hồi sau này (ví dụ đối tác Fuji bị rút bớt quyền xem 1 hệ thống), lịch đã tạo từ

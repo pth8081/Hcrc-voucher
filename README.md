@@ -880,7 +880,7 @@ Job **`src/services/syncRetryService.js`** chay dinh ky (cau hinh qua `.env`, kh
 SYNC_RETRY_ENABLED=true             # bat/tat job
 SYNC_RETRY_INTERVAL_MINUTES=5       # chu ky chay
 SYNC_RETRY_BATCH_SIZE=20            # so ban ghi toi da/lot
-SYNC_RETRY_MAX_ATTEMPTS=20          # so lan thu lai toi da/1 ban ghi truoc khi tam bo qua
+SYNC_RETRY_MAX_ATTEMPTS=20          # so lan Core TU CHOI toi da/1 ban ghi (loi ket noi KHONG tinh, v4.26)
 ```
 
 Moi lot chay: doc cac dong `VOUCHER_SYNC.Sync = 'N'`, goi lai request thu hoi cho tung dong.
@@ -888,7 +888,11 @@ Thanh cong (hoac Core tra ve voucher **da o trang thai USED** — rat co the chi
 lan truoc cua chung ta da toi noi nhung bi mat ket noi truoc khi nhan duoc phan hoi) thi coi nhu
 **da dong bo**, set `Sync='Y'` — ban ghi **bien mat khoi hang doi**. That bai thi giu `Sync='N'`
 de thu lai lan sau, tru khi vuot qua `SYNC_RETRY_MAX_ATTEMPTS` thi tam bo qua (van giu `Sync='N'`
-de con nguoi ra soat thu cong qua bao cao — khong bao gio am tham xoa/mat du lieu).
+de con nguoi ra soat thu cong — khong bao gio am tham xoa/mat du lieu). Tu v4.26: loi KET NOI
+(Core bao tri, sai API key, bi gioi han toc do) khong tinh vao so lan nay nen duoc thu lai mai; job
+chi dong den dong do chinh app nay ghi (`Computer_name = 'PARTNER_REDEMPTION_APP'`, `Status =
+'REDEEMED'`); ban ghi ket qua 30 phut hien o tab "Can xu ly" (Nhat ky he thong) va gui email cho
+quan tri (`criticalAlertService.js`).
 
 Moi lan thu (thanh cong hay that bai) deu duoc ghi vao `Voucher_Exelogs` — xem duoc lich su day
 du bang cach truy van `pro_name = 'VoucherRedeemSync'`.
@@ -2540,7 +2544,25 @@ trong giai doan dau da sua lai dung thanh `v4.0`/`v4.1` trong danh sach duoi day
 commit/PR cu tren GitHub van con ghi so cu, chi sua lai o day va `package.json` cho dung quy
 uoc ve sau).
 
-Ban **moi nhat (v4.25)**: theo yeu cau nguoi dung (da duyet anh demo) - thu gon cac man hinh dai
+Ban **moi nhat (v4.26)**: ra soat nghiep vu theo yeu cau nguoi dung - sua 10 lo hong (moi loi deu da
+tai hien tren SQL Server + Core gia lap truoc khi sua). **Khong co migration.**
+- **Job dong bo lai** khong con bo cuoc khi Core mat ket noi lau (truoc: 20 lan ~ 100 phut la dung han,
+  Core van coi voucher chua dung). Chi lan Core TU CHOI moi tinh vao `SYNC_RETRY_MAX_ATTEMPTS`. Ban ghi
+  da bi bo quen truoc ban nay cung tu dong duoc gui lai. Core sap thi moi lot chi thu 1 lan/ket noi.
+- Job chi dong den dong do CHINH app ghi (`VOUCHER_SYNC` dung chung voi he thong khac).
+- **Canh bao quan tri** (`criticalAlertService.js`): dai canh bao tren menu + tab "Can xu ly" (Nhat ky
+  he thong) + email, cho voucher Core chua xac nhan sau 30 phut va voucher Core da tru ma app khong ghi
+  duoc. 2 noi ghi log canh bao gio doc lap nhau.
+- **Doi diem tieu** co hieu luc ngay voi phien dang mo (`auth.js` doc tu CSDL thay vi tu token).
+- **Doi tac sua cong ty** khong con lam mat Nhom dia diem/MST/tai khoan ngan hang/lien he.
+- Core tra thieu menh gia/serial: **chan thu hoi** (truoc ghi 0d hoac cat sai ma). Ket noi khong khai
+  bao o "menh gia" thi khong chan. Khoa chong trung + tra cuu theo dung ma ghi so ("CE..." = "E...").
+- **Lich email**: tai khoan da xoa/het han thi ngung gui; lo gio thi gui bu trong 3 gio; sua "undefined
+  dong du lieu".
+- Ngay mac dinh cua bao cao theo gio VN (truoc 7h sang khong con ra hom truoc).
+- **Xuat Excel** vuot gioi han thi bao loi thay vi cat am tham; Nhat ky xuat du (truoc bi cat 1.000 dong).
+
+Ban truoc do (v4.25): theo yeu cau nguoi dung (da duyet anh demo) - thu gon cac man hinh dai
 thanh tab con. CHI doi giao dien (`public/` + noi dung Huong dan), khong doi API/DB, **khong co
 migration**.
 - **Thanh menu** con 1 dong: gom thanh 3 nhom Bao cao / Quan tri / Huong dan (`layout.js#NAV_GROUPS`),
@@ -2557,7 +2579,7 @@ migration**.
 - Kiem thu tren SQL Server that (du lieu gia) + trinh duyet voi CSP that: them/sua/xoa, giu du lieu
   dang nhap khi doi tab, file Excel du dong, menu theo 3 loai tai khoan, may tinh va dien thoai.
 
-Ban truoc do (v4.24): sua dung nguyen nhan goc loi may quet Zebra DS9308 (v4.22/v4.23 chi noi
+Ban truoc do nua (v4.24): sua dung nguyen nhan goc loi may quet Zebra DS9308 (v4.22/v4.23 chi noi
 nguong theo phong doan, chua trung). Da tai hien bang Playwright: may quet KHONG gui Enter nen app
 dung im, nhan vien quet lai lan 2 -> 2 ma va thoi gian cong don -> bao nham la go tay (v4.23 con co
 the gui 2 ma dinh lien):

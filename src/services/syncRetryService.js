@@ -1,19 +1,24 @@
 const { sql, getPool } = require('../config/db');
 const coreVoucherService = require('./coreVoucherService');
 const systemLogService = require('./systemLogService');
-const { SYNC_PROC_NAME } = require('../utils/syncConstants');
+const { SYNC_PROC_NAME, MAX_REJECTED_ATTEMPTS, INFRA_MESSAGE_PREFIX, REJECTED_ATTEMPTS_SQL } = require('../utils/syncConstants');
 
 const { VOUCHER_STATUS } = coreVoucherService;
 
-const MAX_ATTEMPTS = Number(process.env.SYNC_RETRY_MAX_ATTEMPTS || 20);
 const BATCH_SIZE = Number(process.env.SYNC_RETRY_BATCH_SIZE || 20);
 
+// Core CO tra loi nhung vi ly do ha tang/cau hinh (sai API key, bi gioi han toc do...), khong phai
+// tu choi chinh voucher do -> thu lai, khong tinh vao so lan tu choi.
+const TEMPORARY_HTTP_STATUSES = [401, 403, 408, 429];
+
 /**
- * Lay 1 lot ban ghi dang cho dong bo, LOAI TRU ngay trong cau truy van cac ban ghi da vuot
- * qua so lan thu toi da (MAX_ATTEMPTS) - neu khong loai, cac ban ghi "chet" nay (vd voucher
- * da het han, khong bao gio dong bo duoc) se chiem het @batchSize moi lan chay mai mai (vi
- * luon dung dau danh sach theo Created_Date ASC), khien cac ban ghi moi hon phia sau khong
- * bao gio duoc thu, dan den bao cao thieu du lieu that.
+ * Lay 1 lot ban ghi dang cho dong bo:
+ * - CHI cac dong do CHINH app nay ghi (Computer_name + Status). VOUCHER_SYNC la bang dung chung voi
+ *   he thong khac; thieu dieu kien nay job se goi Core TIEU THAT voucher cua he thong do (v4.26).
+ * - Bo qua ban ghi da bi Core tu choi du MAX_REJECTED_ATTEMPTS lan (cho nguoi xu ly, xem
+ *   criticalAlertService.js). Loi ket noi KHONG tinh, nen Core bao tri bao lau van tu gui lai duoc.
+ * - Chia deu theo tung ket noi va uu tien dong it bi thu nhat, de 1 he thong dang loi (hoac vai
+ *   dong hong) khong chiem het lot cua cac dong khac.
  */
 async function fetchPendingBatch() {
   const pool = await getPool();
@@ -21,22 +26,28 @@ async function fetchPendingBatch() {
     .request()
     .input('batchSize', sql.Int, BATCH_SIZE)
     .input('proName', sql.NVarChar(300), SYNC_PROC_NAME)
-    .input('maxAttempts', sql.Int, MAX_ATTEMPTS)
+    .input('maxAttempts', sql.Int, MAX_REJECTED_ATTEMPTS)
     .query(`
-      SELECT TOP (@batchSize) v.Id, v.TRANS_NUM, v.Voucher_Code, v.User_Name,
-             v.Locations_Group, v.Locations_Detail, v.Created_Date, c.ConnectionId
-      FROM dbo.VOUCHER_SYNC v
-      -- He thong voucher (BRGmart/Fuji...) da xu ly giao dich nay luc thu hoi - PHAI goi lai
-      -- DUNG he thong nay khi dong bo lai, khong duoc mac dinh ve "ket noi active" hien tai (co
-      -- the da doi sang he thong khac luc job nay chay). NULL (giao dich cu truoc khi co tinh
-      -- nang nay, hoac app chi dung 1 ket noi .env) -> resolveConnection() tu fallback ve active.
-      LEFT JOIN dbo.VoucherRedemptionConnections c ON c.TransNum = v.TRANS_NUM
-      WHERE v.Sync = 'N'
-        AND (
-          SELECT COUNT(*) FROM dbo.Voucher_Exelogs e
-          WHERE e.pro_name = @proName AND e.p_key = v.TRANS_NUM AND e.p_tatus = 'FAILED'
-        ) < @maxAttempts
-      ORDER BY v.Created_Date ASC
+      SELECT * FROM (
+        SELECT v.Id, v.TRANS_NUM, v.Voucher_Code, v.User_Name,
+               v.Locations_Group, v.Locations_Detail, v.Created_Date, c.ConnectionId,
+               ROW_NUMBER() OVER (PARTITION BY c.ConnectionId ORDER BY tried.Total ASC, v.Created_Date ASC) AS rn
+        FROM dbo.VOUCHER_SYNC v
+        -- He thong voucher (BRGmart/Fuji...) da xu ly giao dich nay luc thu hoi - PHAI goi lai
+        -- DUNG he thong nay khi dong bo lai, khong duoc mac dinh ve "ket noi active" hien tai (co
+        -- the da doi sang he thong khac luc job nay chay). NULL (giao dich cu truoc khi co tinh
+        -- nang nay, hoac app chi dung 1 ket noi .env) -> resolveConnection() tu fallback ve active.
+        LEFT JOIN dbo.VoucherRedemptionConnections c ON c.TransNum = v.TRANS_NUM
+        CROSS APPLY (
+          SELECT COUNT(*) AS Total FROM dbo.Voucher_Exelogs e WHERE e.pro_name = @proName AND e.p_key = v.TRANS_NUM
+        ) tried
+        WHERE v.Sync = 'N'
+          AND v.Computer_name = 'PARTNER_REDEMPTION_APP'
+          AND v.Status = 'REDEEMED'
+          AND ${REJECTED_ATTEMPTS_SQL} < @maxAttempts
+      ) q
+      WHERE q.rn <= @batchSize
+      ORDER BY q.Created_Date ASC
     `);
   return result.recordset;
 }
@@ -60,6 +71,8 @@ async function markSynced(id) {
  * - Core tu choi vi ly do khac (EXPIRED/CANCELLED/NOT_FOUND/loi that su) -> giu
  *   Sync='N' de thu lai lan sau, tru khi da vuot qua SYNC_RETRY_MAX_ATTEMPTS thi
  *   bo qua (van giu 'N' de con nguoi ra soat thu cong, khong am tham mat du lieu).
+ * - Khong ket noi duoc Core -> thu lai mai cho den khi duoc; bo qua cac dong con lai cua CUNG ket
+ *   noi trong lot nay (chac chan cung loi, chi ton thoi gian cho timeout).
  *
  * Moi lan thu (thanh cong hay that bai) deu duoc ghi vao Voucher_Exelogs (log he thong).
  */
@@ -70,12 +83,11 @@ async function processPendingSyncs() {
   let synced = 0;
   let failed = 0;
   let skipped = 0;
+  const downConnections = new Set();
 
   for (const row of batch) {
     const pKey = row.TRANS_NUM;
-    // eslint-disable-next-line no-await-in-loop
-    const attempts = await systemLogService.countFailedAttempts({ proName: SYNC_PROC_NAME, pKey });
-    if (attempts >= MAX_ATTEMPTS) {
+    if (downConnections.has(row.ConnectionId)) {
       skipped += 1;
       continue;
     }
@@ -89,6 +101,10 @@ async function processPendingSyncs() {
         transNum: row.TRANS_NUM,
         connectionId: row.ConnectionId,
       });
+
+      if (!result.success && TEMPORARY_HTTP_STATUSES.includes(result.httpStatus)) {
+        throw new Error(result.message || `HTTP ${result.httpStatus}`); // xu ly nhu loi ket noi o catch
+      }
 
       const alreadyReflected = !result.success && result.status === VOUCHER_STATUS.USED;
 
@@ -119,7 +135,7 @@ async function processPendingSyncs() {
 
       if (conflict) {
         // Log voi status='FAILED' (khong phai 1 gia tri moi) de van duoc tinh vao
-        // countFailedAttempts/MAX_ATTEMPTS nhu cac ban ghi loi khac - tranh 1 xung dot chua xu
+        // MAX_REJECTED_ATTEMPTS nhu cac ban ghi loi khac - tranh 1 xung dot chua xu
         // ly bi thu lai vo han moi lan chay job (chiem cho dau hang doi mai mai). Tien to
         // "XUNG DOT" trong message de admin phan biet duoc voi loi ket noi thong thuong khi
         // xem lai Voucher_Exelogs.
@@ -161,13 +177,15 @@ async function processPendingSyncs() {
         failed += 1;
       }
     } catch (err) {
+      // coreUnreachable === false: Core co phan hoi loi 5xx cho rieng dong nay, cac dong khac van nen thu.
+      if (err.coreUnreachable !== false) downConnections.add(row.ConnectionId);
       // eslint-disable-next-line no-await-in-loop
       await systemLogService.logExecution({
         proName: SYNC_PROC_NAME,
         pKey,
         uniqueIdGroup: row.Voucher_Code,
         status: 'FAILED',
-        message: `Khong ket noi duoc Core API: ${err.message}`,
+        message: `${INFRA_MESSAGE_PREFIX}: ${err.message}`,
         syncRecord: 0,
       });
       failed += 1;
