@@ -258,6 +258,20 @@ function companyPartnerName(c) {
   return conn ? escapeHtml(conn.name) : '-';
 }
 
+/** Cong ty dang co diem tieu ma chua gan "Nhom dia diem": giao dich van thu hoi duoc nhung dong bo sang
+ * he thong trung gian bi trong ten nhom - xem locationService.js#getGroupInfoByLocationCode. */
+function isMissingGroup(company) {
+  return company.CompanyType !== 'PARTNER' && !company.LocationsGroupId && unitsCache.some((u) => u.CompanyId === company.Id);
+}
+
+function renderMissingGroupNotice() {
+  const missing = companiesCache.filter(isMissingGroup);
+  const notice = el('missingGroupNotice');
+  notice.classList.toggle('hidden', !missing.length);
+  notice.innerHTML = `<strong>${missing.length} công ty chưa gán "Nhóm địa điểm"</strong>: ${missing.map((c) => escapeHtml(c.CompanyName)).join(', ')}.
+    Voucher thu hồi tại các công ty này khi gửi sang đối tác sẽ bị trống tên nhóm. Bấm "Sửa" ở từng công ty để gán.`;
+}
+
 function renderCompanies() {
   if (!companiesCache.length) {
     companiesBody.innerHTML = '<tr><td colspan="8" class="text-muted">Chưa có công ty nào</td></tr>';
@@ -268,7 +282,7 @@ function renderCompanies() {
       (c) => `
       <tr>
         <td data-label="Mã">${escapeHtml(c.CompanyCode)}</td>
-        <td data-label="Tên công ty">${escapeHtml(c.CompanyName)}</td>
+        <td data-label="Tên công ty">${escapeHtml(c.CompanyName)}${isMissingGroup(c) ? ' <span class="status-badge status-other nowrap">CHƯA GÁN NHÓM ĐỊA ĐIỂM</span>' : ''}</td>
         <td data-label="Loại công ty">${c.CompanyType === 'PARTNER' ? '<span class="status-badge status-other">CÔNG TY ĐỐI TÁC</span>' : '<span class="status-badge status-unused">CÔNG TY THU HỒI</span>'}</td>
         <td data-label="Thuộc đối tác">${c.CreatedByPartnerConnectionId ? `<span class="status-badge status-other">${companyPartnerName(c)}</span>` : '<span class="text-muted">-</span>'}</td>
         <td data-label="Liên hệ">${escapeHtml(c.ContactName || '-')} ${c.ContactPhone ? '(' + escapeHtml(c.ContactPhone) + ')' : ''}</td>
@@ -339,6 +353,9 @@ async function loadUnits() {
     unitsCache = await apiFetch('/redemption-units');
     renderUnits();
     unitsPager.refresh();
+    renderCompanies(); // nhan "chua gan nhom dia diem" phu thuoc danh sach diem tieu
+    companiesPager.refresh();
+    renderMissingGroupNotice();
     tabs.setCount('units', unitsCache.length);
 
     const countByCompany = {};

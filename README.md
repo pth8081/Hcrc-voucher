@@ -2544,7 +2544,18 @@ trong giai doan dau da sua lai dung thanh `v4.0`/`v4.1` trong danh sach duoi day
 commit/PR cu tren GitHub van con ghi so cu, chi sua lai o day va `package.json` cho dung quy
 uoc ve sau).
 
-Ban **moi nhat (v4.27)**: theo yeu cau nguoi dung (muc B1 cua dot ra soat nghiep vu) - luu CO DINH
+Ban **moi nhat (v4.28)**: theo yeu cau nguoi dung (muc B3, B5, B6 cua dot ra soat nghiep vu). **Khong
+co migration.**
+- **Quan tri chua gan diem tieu**: quet KIEM TRA duoc, KHONG thu hoi duoc (truoc duoc mien, tao giao dich
+  trong diem). Quan tri da gan diem van thu hoi binh thuong.
+- **"Test thu hoi"** (Ket noi API) tru voucher that nen gio ghi vao bao cao: ten nguoi bam, diem "Test ket
+  noi API", khong tinh cho cong ty/diem nao; kem Nhat ky quan tri + Nhat ky quet (`TEST_API`). Chi test
+  duoc voucher Core bao CHUA dung va API kiem tra tra du menh gia/serial. Neu phan hoi bao that bai hoac
+  mat ket noi, app hoi lai Core: da bi tru thi van ghi (`voucherService.js#testRedeemVoucher`).
+- **Don vi thu hoi**: canh bao cong ty co diem tieu nhung chua gan "Nhom dia diem".
+- KHONG lam chuc nang huy thu hoi (B4) - nguoi dung xac nhan: da tieu that thi khong co nut huy.
+
+Ban truoc do (v4.27): theo yeu cau nguoi dung (muc B1 cua dot ra soat nghiep vu) - luu CO DINH
 cong ty tai thoi diem thu hoi, chuyen diem tieu sang cong ty khac khong con keo doanh thu cu theo.
 - **CO MIGRATION `sql/055`**: them `CompanyId`/`CompanyName` vao `VoucherRedemptionConnections` (bang
   app tu tao, khong dung den `VOUCHER_SYNC`) va chot giao dich CU theo gan ket hien tai (chi chay 1 lan).
@@ -2554,7 +2565,7 @@ cong ty tai thoi diem thu hoi, chuyen diem tieu sang cong ty khac khong con keo 
   cong ty cu, cong ty cu khong mat du lieu. O loc "Cong ty" gom ca cong ty chi con giao dich cu.
 - Da so sanh bao cao 4 loai tai khoan truoc/sau nang cap tren cung du lieu: giong het.
 
-Ban truoc do (v4.26): ra soat nghiep vu theo yeu cau nguoi dung - sua 10 lo hong (moi loi deu da
+Ban truoc do nua (v4.26): ra soat nghiep vu theo yeu cau nguoi dung - sua 10 lo hong (moi loi deu da
 tai hien tren SQL Server + Core gia lap truoc khi sua). **Khong co migration.**
 - **Job dong bo lai** khong con bo cuoc khi Core mat ket noi lau (truoc: 20 lan ~ 100 phut la dung han,
   Core van coi voucher chua dung). Chi lan Core TU CHOI moi tinh vao `SYNC_RETRY_MAX_ATTEMPTS`. Ban ghi

@@ -20,7 +20,8 @@
   <div class="container">
     <!-- Tai khoan CHUA duoc gan vao cong ty nao (qua Diem tieu -> Don vi thu hoi -> Cong ty) -
          chan hoan toan man quet, theo yeu cau nguoi dung (de bao cao/dong bo cho doi tac luon
-         xac dinh duoc Cong ty). Admin duoc mien - xem scan.js#checkScanEligibility(). -->
+         xac dinh duoc Cong ty). Quan tri chua gan diem van quet KIEM TRA duoc (xem checkOnlyNotice
+         ben duoi) - xem scan.js#checkScanEligibility(). -->
     <div id="scanBlockedCard" class="card hidden">
       <div class="scan-blocked-icon">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -35,6 +36,10 @@
     </div>
 
     <div id="scanMainContent">
+    <div id="checkOnlyNotice" class="notice-warn hidden">
+      <strong>Chỉ kiểm tra được voucher, không thu hồi được</strong> - tài khoản quản trị này chưa gán
+      điểm tiêu. Muốn thu hồi, hãy gán điểm tiêu cho tài khoản ở màn "Tài khoản".
+    </div>
     <div id="systemSwitchCard" class="card hidden">
       <span class="system-switch-label">Hệ thống voucher</span>
       <div id="systemSwitch" class="system-switch"></div>
@@ -82,13 +87,13 @@
          "Quet tung cai/Quet nhieu" cu), ap dung cho CA quet 1 ma lan nhieu ma - xem muc 18 README -->
     <div id="batchListCard" class="card hidden">
       <h3>Danh sách đã quét (chưa thu hồi)</h3>
-      <p class="hint">Quét tiếp nếu khách còn voucher khác, hoặc bấm ✕ để bỏ bớt voucher khách không lấy nữa.</p>
+      <p class="hint" id="batchListHint">Quét tiếp nếu khách còn voucher khác, hoặc bấm ✕ để bỏ bớt voucher khách không lấy nữa.</p>
       <div id="batchList"></div>
       <div id="batchTotal" class="batch-total hidden"></div>
 
       <!-- So hoa don (v3.80, tuy chon) - thuoc he thong ban hang RIENG cua doi tac, app nay chi
            luu lai theo yeu cau de doi chieu sau nay, khong tich hop/dong bo gi voi he thong do -->
-      <div class="invoice-field">
+      <div class="invoice-field" id="invoiceField">
         <label for="invoiceNumber">Số hóa đơn (tùy chọn)</label>
         <input id="invoiceNumber" type="text" placeholder="VD: HD00123 — để đối chiếu với hệ thống bán hàng của bạn" maxlength="50" />
       </div>

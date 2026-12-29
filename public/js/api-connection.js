@@ -536,6 +536,8 @@ function renderTestResult(data) {
 
   const n = data.normalized || {};
   el('testNormalized').innerHTML = `
+    ${data.recorded ? `<div class="notice-warn">Voucher đã bị trừ thật và đã ghi vào báo cáo. Người thực hiện: <strong>${escapeHtml(data.recorded.userName)}</strong>, mã giao dịch <strong>${escapeHtml(data.recorded.transNum)}</strong>.</div>` : ''}
+    ${data.recorded === null ? '<div class="notice-warn">Core không trừ voucher này nên không ghi vào báo cáo.</div>' : ''}
     <div class="info-row"><span class="k">Trạng thái chuẩn hóa</span><span class="v">${escapeHtml(n.status || '-')}</span></div>
     ${n.found !== undefined ? `<div class="info-row"><span class="k">found</span><span class="v">${n.found}</span></div>` : ''}
     ${n.voucherSerial ? `<div class="info-row"><span class="k">Số serial</span><span class="v">${escapeHtml(n.voucherSerial)}</span></div>` : ''}
