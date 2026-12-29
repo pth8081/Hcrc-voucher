@@ -1,12 +1,14 @@
 const logger = require('./logger');
 const { processPendingSyncs } = require('../services/syncRetryService');
+const redeemAttemptService = require('../services/redeemAttemptService');
 const criticalAlertService = require('../services/criticalAlertService');
 
 let timer = null;
 let running = false;
 
 /**
- * Khoi dong job tu dong dong bo lai cac voucher dang cho (VOUCHER_SYNC.Sync = 'N').
+ * Khoi dong job tu dong dong bo lai cac voucher dang cho (VOUCHER_SYNC.Sync = 'N' - chi con voucher
+ * thu hoi truoc v4.29), va hoi lai Core ve cac lan thu hoi bi mat ket noi ma thu ngan khong bam lai.
  * Cau hinh qua .env, khong can sua code:
  *   SYNC_RETRY_ENABLED=true|false        (mac dinh true)
  *   SYNC_RETRY_INTERVAL_MINUTES=5        (chu ky chay, phut)
@@ -50,6 +52,8 @@ async function runOnce() {
       logger.info(result, 'Sync retry job hoan tat 1 lot');
     }
     await criticalAlertService.notifyStuck();
+    const reviewed = await redeemAttemptService.reviewStaleAttempts();
+    if (reviewed.charged) await criticalAlertService.notifyCharged();
   } catch (err) {
     logger.error({ err }, 'Sync retry job loi khong mong doi');
   } finally {
