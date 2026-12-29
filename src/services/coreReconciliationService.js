@@ -1,4 +1,5 @@
 const { sql, getPool } = require('../config/db');
+const { REPORT_JOINS, COMPANY_NAME_SQL } = require('../utils/reportSql');
 const ExcelJS = require('exceljs');
 const coreVoucherService = require('./coreVoucherService');
 const companyService = require('./companyService');
@@ -100,19 +101,9 @@ async function listCandidateVouchers({ connectionIds, companyId, fromDate, toDat
   const result = await request.query(`
     SELECT TOP (@maxRows)
       vs.TRANS_NUM, vs.Voucher_Code, vs.User_Name, vs.Created_Date,
-      rc.CompanyName, ru.PartnerName, vs.Location_DetailName, vs.Locations_Detail, vrc.ConnectionId
+      ${COMPANY_NAME_SQL} AS CompanyName, ru.PartnerName, vs.Location_DetailName, vs.Locations_Detail, vrc.ConnectionId
     FROM dbo.VOUCHER_SYNC vs
-    LEFT JOIN (
-      SELECT id, LTRIM(RTRIM(LocationCode)) AS LocationCode,
-        ROW_NUMBER() OVER (
-          PARTITION BY LTRIM(RTRIM(LocationCode))
-          ORDER BY CASE WHEN EXISTS (SELECT 1 FROM dbo.RedemptionUnits ru0 WHERE ru0.LocationDetailId = d.id) THEN 0 ELSE 1 END, id
-        ) AS rn
-      FROM dbo.Locations_Detail d
-    ) ld ON ld.LocationCode = LTRIM(RTRIM(vs.Locations_Detail)) AND ld.rn = 1
-    LEFT JOIN dbo.RedemptionUnits ru ON ru.LocationDetailId = ld.id
-    LEFT JOIN dbo.RedemptionCompanies rc ON rc.Id = ru.CompanyId
-    LEFT JOIN dbo.VoucherRedemptionConnections vrc ON vrc.TransNum = vs.TRANS_NUM
+    ${REPORT_JOINS}
     WHERE CAST(vs.Created_Date AS DATE) >= @fromDate AND CAST(vs.Created_Date AS DATE) <= @toDate${extraFilter}
     ORDER BY vs.Created_Date DESC
   `);

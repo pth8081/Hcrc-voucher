@@ -1,5 +1,6 @@
 const ExcelJS = require('exceljs');
 const { sql, getPool } = require('../config/db');
+const { REPORT_JOINS, COMPANY_NAME_SQL, buildVisibilityFilter } = require('../utils/reportSql');
 
 const UNASSIGNED_COMPANY = 'Chua gan cong ty';
 const UNASSIGNED_POINT = 'Chua xac dinh diem tieu';
@@ -24,12 +25,12 @@ const MAX_LIST_ROWS = 3000;
  * giao dich va xuat Excel.
  *
  * fromDate/toDate = null -> KHONG loc theo ngay (lay TOAN BO lich su).
- * visibleLocationCodes (xem reportAccessService.js): null = xem het, [] = khong xem gi ca,
+ * visibility (xem reportSql.js#buildVisibilityFilter): null = xem het, [] = khong xem gi ca,
  * [...] = chi xem dung cac dia diem do.
  * companyId/redemptionUnitId/userId = null -> KHONG loc them (xem reportService.js, cung 1 bo
  * loc tai khoan/cong ty/diem thu hoi dung chung cho ca 3 bao cao).
  */
-async function listUsedVouchers({ fromDate, toDate, visibleLocationCodes, companyId, redemptionUnitId, userId, connectionIds, includeUntaggedConnections, invoiceNumber, voucherCode, maxRows }) {
+async function listUsedVouchers({ fromDate, toDate, visibility, companyId, redemptionUnitId, userId, connectionIds, includeUntaggedConnections, invoiceNumber, voucherCode, maxRows }) {
   const pool = await getPool();
   const request = pool.request();
 
@@ -46,18 +47,7 @@ async function listUsedVouchers({ fromDate, toDate, visibleLocationCodes, compan
     dateFilter += ' AND CAST(vs.Created_Date AS DATE) <= @toDate';
   }
 
-  let locationFilter = '';
-  if (visibleLocationCodes !== null && visibleLocationCodes !== undefined) {
-    if (!visibleLocationCodes.length) {
-      locationFilter = ' AND 1 = 0';
-    } else {
-      const placeholders = visibleLocationCodes.map((code, i) => {
-        request.input(`locCode${i}`, sql.NVarChar(100), code);
-        return `@locCode${i}`;
-      });
-      locationFilter = ` AND LTRIM(RTRIM(vs.Locations_Detail)) IN (${placeholders.join(', ')})`;
-    }
-  }
+  const locationFilter = buildVisibilityFilter(request, visibility);
 
   let extraFilter = '';
   if (companyId) {
@@ -117,21 +107,9 @@ async function listUsedVouchers({ fromDate, toDate, visibleLocationCodes, compan
     SELECT ${topClause}
       DATEADD(HOUR, -7, vs.Created_Date) AS Created_Date, vs.TRANS_NUM, vs.Voucher_Code, vs.Voucher_Serial, vs.User_Name,
       vs.Locations_Detail, vs.Location_DetailName, vs.VALUE_AMT, vs.Sync,
-      ru.PartnerName, rc.CompanyName, vrc.ConnectionName, vri.InvoiceNumber, vrc.ExpiryDate
+      ru.PartnerName, ${COMPANY_NAME_SQL} AS CompanyName, vrc.ConnectionName, vri.InvoiceNumber, vrc.ExpiryDate
     FROM dbo.VOUCHER_SYNC vs
-    LEFT JOIN (
-      -- M8: xem ghi chu chi tiet o summaryReportService.js (cung 1 loi, cung cach sua) - uu tien
-      -- dong DA co anh xa RedemptionUnits truoc khi chon dai dien cho 1 LocationCode bi trung.
-      SELECT id, LTRIM(RTRIM(LocationCode)) AS LocationCode,
-        ROW_NUMBER() OVER (
-          PARTITION BY LTRIM(RTRIM(LocationCode))
-          ORDER BY CASE WHEN EXISTS (SELECT 1 FROM dbo.RedemptionUnits ru0 WHERE ru0.LocationDetailId = d.id) THEN 0 ELSE 1 END, id
-        ) AS rn
-      FROM dbo.Locations_Detail d
-    ) ld ON ld.LocationCode = LTRIM(RTRIM(vs.Locations_Detail)) AND ld.rn = 1
-    LEFT JOIN dbo.RedemptionUnits ru ON ru.LocationDetailId = ld.id
-    LEFT JOIN dbo.RedemptionCompanies rc ON rc.Id = ru.CompanyId
-    LEFT JOIN dbo.VoucherRedemptionConnections vrc ON vrc.TransNum = vs.TRANS_NUM
+    ${REPORT_JOINS}
     LEFT JOIN dbo.VoucherRedemptionInvoices vri ON vri.TransNum = vs.TRANS_NUM
     WHERE 1 = 1${dateFilter}${locationFilter}${extraFilter}
     ORDER BY vs.Created_Date DESC

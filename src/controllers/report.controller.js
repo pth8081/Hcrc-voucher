@@ -109,18 +109,18 @@ async function daily(req, res, next) {
   try {
     const { fromDate, toDate } = parseBoundedDateRange(req.query, 'bao cao doi soat');
     const locationsDetail = req.query.locationsDetail || null;
-    const { codes, unassigned } = await resolveScope(req);
+    const visibility = await resolveScope(req);
     const { ids: connectionIds, includeUntagged: includeUntaggedConnections } = await resolveConnectionFilter(req);
     const data = await reportService.dailyReconciliation({
       fromDate,
       toDate,
       locationsDetail,
-      visibleLocationCodes: codes,
+      visibility,
       ...parseExtraFilters(req.query),
       connectionIds,
       includeUntaggedConnections,
     });
-    res.json({ success: true, data: { ...data, unassignedLocation: !!unassigned } });
+    res.json({ success: true, data: { ...data, unassignedLocation: !!visibility.unassigned } });
   } catch (err) {
     next(err);
   }
@@ -130,13 +130,13 @@ async function dailyExport(req, res, next) {
   try {
     const { fromDate, toDate } = parseBoundedDateRange(req.query, 'bao cao doi soat');
     const locationsDetail = req.query.locationsDetail || null;
-    const { codes } = await resolveScope(req);
+    const visibility = await resolveScope(req);
     const { ids: connectionIds, includeUntagged: includeUntaggedConnections } = await resolveConnectionFilter(req);
     const { summary, details } = await reportService.dailyReconciliation({
       fromDate,
       toDate,
       locationsDetail,
-      visibleLocationCodes: codes,
+      visibility,
       ...parseExtraFilters(req.query),
       connectionIds,
       includeUntaggedConnections,
@@ -157,17 +157,17 @@ async function dailyExport(req, res, next) {
 async function summary(req, res, next) {
   try {
     const { fromDate, toDate } = parseBoundedDateRange(req.query, 'bao cao tong hop');
-    const { codes, unassigned } = await resolveScope(req);
+    const visibility = await resolveScope(req);
     const { ids: connectionIds, includeUntagged: includeUntaggedConnections } = await resolveConnectionFilter(req);
     const data = await summaryReportService.consolidatedReport({
       fromDate,
       toDate,
-      visibleLocationCodes: codes,
+      visibility,
       ...parseExtraFilters(req.query),
       connectionIds,
       includeUntaggedConnections,
     });
-    res.json({ success: true, data: { ...data, unassignedLocation: !!unassigned } });
+    res.json({ success: true, data: { ...data, unassignedLocation: !!visibility.unassigned } });
   } catch (err) {
     next(err);
   }
@@ -176,12 +176,12 @@ async function summary(req, res, next) {
 async function summaryExport(req, res, next) {
   try {
     const { fromDate, toDate } = parseBoundedDateRange(req.query, 'bao cao tong hop');
-    const { codes } = await resolveScope(req);
+    const visibility = await resolveScope(req);
     const { ids: connectionIds, includeUntagged: includeUntaggedConnections } = await resolveConnectionFilter(req);
     const data = await summaryReportService.consolidatedReport({
       fromDate,
       toDate,
-      visibleLocationCodes: codes,
+      visibility,
       ...parseExtraFilters(req.query),
       connectionIds,
       includeUntaggedConnections,
@@ -214,7 +214,7 @@ function parseDateRange(query) {
 async function usedVouchers(req, res, next) {
   try {
     const { fromDate, toDate } = parseDateRange(req.query);
-    const { codes, unassigned } = await resolveScope(req);
+    const visibility = await resolveScope(req);
     const { ids: connectionIds, includeUntagged: includeUntaggedConnections } = await resolveConnectionFilter(req);
     // H11: truoc day khong gioi han gi ca - goi khong tham so co the keo ve toan bo lich su
     // nhieu nam roi render thang vao 1 bang HTML, rui ro treo trinh duyet/qua tai server. Xem
@@ -228,7 +228,7 @@ async function usedVouchers(req, res, next) {
     const rows = await usedVoucherReportService.listUsedVouchers({
       fromDate,
       toDate,
-      visibleLocationCodes: codes,
+      visibility,
       ...parseExtraFilters(req.query),
       connectionIds,
       includeUntaggedConnections,
@@ -238,7 +238,7 @@ async function usedVouchers(req, res, next) {
     });
     const truncated = rows.length > maxRows;
     const limitedRows = truncated ? rows.slice(0, maxRows) : rows;
-    res.json({ success: true, data: { rows: limitedRows, unassignedLocation: !!unassigned, truncated } });
+    res.json({ success: true, data: { rows: limitedRows, unassignedLocation: !!visibility.unassigned, truncated } });
   } catch (err) {
     next(err);
   }
@@ -253,12 +253,12 @@ async function usedVouchersExport(req, res, next) {
       err.publicMessage = err.message;
       throw err;
     }
-    const { codes } = await resolveScope(req);
+    const visibility = await resolveScope(req);
     const { ids: connectionIds, includeUntagged: includeUntaggedConnections } = await resolveConnectionFilter(req);
     const rows = await usedVoucherReportService.listUsedVouchers({
       fromDate,
       toDate,
-      visibleLocationCodes: codes,
+      visibility,
       ...parseExtraFilters(req.query),
       connectionIds,
       includeUntaggedConnections,
@@ -284,8 +284,8 @@ async function usedVouchersExport(req, res, next) {
 // ty/diem tieu ngoai quyen xem cua nhan vien do.
 async function filterCompanies(req, res, next) {
   try {
-    const { codes } = await resolveScope(req);
-    const companies = await reportService.listFilterCompanies(codes);
+    const visibility = await resolveScope(req);
+    const companies = await reportService.listFilterCompanies(visibility);
     res.json({ success: true, data: companies });
   } catch (err) {
     next(err);
