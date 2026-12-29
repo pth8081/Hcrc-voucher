@@ -2552,7 +2552,14 @@ trong giai doan dau da sua lai dung thanh `v4.0`/`v4.1` trong danh sach duoi day
 commit/PR cu tren GitHub van con ghi so cu, chi sua lai o day va `package.json` cho dung quy
 uoc ve sau).
 
-Ban **moi nhat (v4.29)**: theo yeu cau nguoi dung (muc B2 cua dot ra soat nghiep vu) - **khong ghi nhan
+Ban **moi nhat (v4.30)**: theo yeu cau nguoi dung - mat mang TAI QUAY dung luc bam thu hoi (app da ghi nhan
+nhung man hinh khong nhan duoc tra loi). **Khong co migration.**
+- Bam lai: man hinh gui kem `resubmittedCodes`, server nhan ra giao dich CHINH tai khoan do vua ghi (30 phut)
+  va tra ve thanh cong (`alreadyRecorded`), khong ghi/khong tru them. Truoc day bao "da doi trang thai".
+- Quet lai ma do: bao "Voucher nay ban vua thu hoi thanh cong luc ..." kem so hoa don, thay vi "da duoc su
+  dung" chung chung. Tai khoan khac van thay thong bao cu.
+
+Ban truoc do (v4.29): theo yeu cau nguoi dung (muc B2 cua dot ra soat nghiep vu) - **khong ghi nhan
 thu hoi khi Core chua xac nhan**.
 - **CO MIGRATION `sql/056`**: bang `VoucherRedeemAttempts` (app tu tao, khong dung den `VOUCHER_SYNC`).
 - Mat ket noi luc gui lenh tru: bao loi, danh dau "CHƯA THU HỒI", khong tinh tien, co nut **"Thử lại"** gui
@@ -2561,7 +2568,7 @@ thu hoi khi Core chua xac nhan**.
   lai thi sau 30 phut job hoi Core va bao quan tri neu da tru. Chi tiet muc 4c.
 - Mat han ket noi thi dung goi tiep cac ma con lai trong lo (truoc phai cho het timeout tung ma).
 
-Ban truoc do (v4.28): theo yeu cau nguoi dung (muc B3, B5, B6 cua dot ra soat nghiep vu). **Khong
+Ban truoc do nua (v4.28): theo yeu cau nguoi dung (muc B3, B5, B6 cua dot ra soat nghiep vu). **Khong
 co migration.**
 - **Quan tri chua gan diem tieu**: quet KIEM TRA duoc, KHONG thu hoi duoc (truoc duoc mien, tao giao dich
   trong diem). Quan tri da gan diem van thu hoi binh thuong.

@@ -115,6 +115,9 @@ thị sau cùng mới là số tiền chính xác cần thu của khách, không
 <strong>"Thử lại"</strong> cho đến khi báo "Đã thu hồi" rồi mới trừ tiền cho khách. Bấm nhiều lần
 không sợ bị trừ 2 lần. Lỡ đóng trang thì quét lại đúng mã đó <strong>trong vòng 30 phút</strong>. Nếu
 khách không dùng voucher nữa, bấm "Bỏ qua, quét voucher mới".</p>
+<p><strong>"Mất mạng, chưa rõ voucher đã thu hồi hay chưa"</strong>: mạng ở quầy bị mất đúng lúc bấm
+thu hồi. Kiểm tra mạng rồi bấm lại: nếu lần trước đã thu hồi, app báo <strong>"Voucher này bạn vừa thu
+hồi thành công"</strong> và không trừ 2 lần.</p>
 <div class="guide-figure">
   <img class="guide-screenshot" src="/images/guide-business/mat-ket-noi-thu-lai.png" alt="Kết quả thu hồi báo 2 voucher chưa thu hồi, kèm nút Thử lại và nút Bỏ qua, quét voucher mới" />
   <p class="cap">Mất kết nối lúc thu hồi - bấm "Thử lại"</p>
